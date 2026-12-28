@@ -8,7 +8,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- saved settings and progress: m[kanji] = [stars 0-3, times seen, last was a miss] ---------- */
 const KEY = 'gattai1';
-let S = { lv: 5, pool: 'top', speed: 0, tags: true, voice: true, sound: true, best: {}, m: {} };
+let S = { lv: 5, pool: 'top', speed: 0, tags: true, spoil: false, voice: true, sound: true, best: {}, m: {} };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { }
 let cloud = null;
 const save = up => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } if (up && cloud) cloud.set({ m: S.m, best: S.best }).catch(() => { }); };
@@ -24,12 +24,12 @@ const save = up => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 
 /* ---------- data ---------- */
 let P = null; const L = {}, loading = {};
-const load = l => loading[l] ||= Promise.all([P ? 0 : loading.p ||= fetch('parts.json').then(r => r.json()).then(d => P = d), fetch(`n${l}.json`).then(r => r.json())]).then(([, d]) => { d.forEach(r => r.l = l); L[l] = d; }).catch(e => { delete loading[l]; delete loading.p; throw e; });
+const load = l => loading[l] ||= Promise.all([P ? 0 : loading.p ||= fetch('parts.json').then(r => r.json()).then(d => Mon.P = P = d), fetch(`n${l}.json`).then(r => r.json())]).then(([, d]) => { d.forEach(r => r.l = l); L[l] = d; }).catch(e => { delete loading[l]; delete loading.p; throw e; });
 const levels = () => S.lv ? [S.lv] : [5, 4, 3, 2, 1], sig = a => [...a].sort((x, y) => x - y).join();
 const COUNT = { 5: 79, 4: 166, 3: 367, 2: 366, 1: 1036, 0: 2014 };
-const kanjiSVG = (k, cls = '') => `<svg viewBox="4 4 101 101" class="${cls}" role="img" aria-label="${k.k}" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">${Mon.ink(k).map((s, i) => `<path pathLength="1" style="--i:${i}" stroke="${s.c}" d="${s.d}"/>`).join('')}</svg>`;
-const partSVG = (p, c) => { const [a, b, x, y] = p.b, s = Math.max(x - a, y - b, 26) + 12; return `<svg viewBox="${(a + x - s) / 2} ${(b + y - s) / 2} ${s} ${s}" fill="none" stroke="${c}" stroke-width="${s / 11}" stroke-linecap="round" stroke-linejoin="round">${p.s.map(d => `<path d="${d}"/>`).join('')}</svg>`; };
-const recipe = k => k.p.length ? k.p.map((q, i) => `<span style="color:${Mon.INKS[i % 5]}">${esc(P[q[0]].n)}</span>`).join('<span>+</span>') : '<span>stands alone</span>';
+const kanjiSVG = (k, cls = '') => `<svg viewBox="4 4 101 101" class="${cls}" role="img" aria-label="${k.k}" fill="none" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">${Mon.ink(k).map((s, i) => `<path pathLength="1" style="--i:${i}" stroke="${s.c}" d="${s.d}"/>`).join('')}</svg>`;
+const partSVG = (p, c) => { const [a, b, x, y] = p.b, s = Math.max(x - a, y - b, 26) + 12; return `<svg viewBox="${(a + x - s) / 2} ${(b + y - s) / 2} ${s} ${s}" fill="none" stroke="${c}" stroke-width="${s / 15}" stroke-linecap="round" stroke-linejoin="round">${p.s.map(d => `<path d="${d}"/>`).join('')}</svg>`; };
+const recipe = k => k.p.length ? k.p.map((q, i, a, c = a.ink ||= Mon.inks(k)) => `<span style="color:${c[i]}"><i class="crest" lang="ja" style="background:${c[i]}">${Mon.FAM[P[q[0]].t].k}</i>${esc(P[q[0]].n)}</span>`).join('<span>+</span>') : '<span>stands alone</span>';
 
 /* ---------- sound ---------- */
 let AC, master, noiseBuf;
@@ -137,7 +137,7 @@ function toggle(m) {
 function sockets() {
   if (G.mode == 'balloon') return roots();
   const k = G.k, show = G.reveal; $('sockets').className = G.need > 3 ? 'many' : '';
-  $('sockets').innerHTML = (k.p.length ? k.p : [[-1]]).map((q, i) => { const m = G.sel[i], c = Mon.INKS[i % 5]; return `<div class="sock ${m ? 'on' : ''}"><span>${m ? partSVG(P[m.id], '#1d0d18') : show > i ? '' : '?'}</span>${show > i && q[0] >= 0 ? esc(P[q[0]].n) : ''}</div>`; }).join('');
+  $('sockets').innerHTML = (k.p.length ? k.p : [[-1]]).map((q, i) => { const m = G.sel[i]; return `<div class="sock ${m ? 'on' : ''}"><span>${m ? partSVG(P[m.id], '#1d0d18') : show > i ? '' : '?'}</span>${show > i && q[0] >= 0 ? esc(P[q[0]].n) : ''}</div>`; }).join('');
 }
 
 /* ---------- a bout ---------- */
@@ -186,15 +186,19 @@ function stock(k) {
   if (G.solo && G.mode != 'balloon') { for (const m of [...pit]) gone(m); const solos = shuffle(all.concat(L[5]).filter((q, i, a) => !q.p.length && q != k && a.indexOf(q) == i)).slice(0, G.size - 1); for (const q of shuffle([k, ...solos])) spawnSolo(q); return; }
   for (const m of pit.filter(m => P[m.id].k)) gone(m);
   for (const m of pit) have[m.id] = (have[m.id] || 0) + 1;
-  const need = []; for (const id of ids) { if (have[id]) have[id]--; else need.push(id); }
+  const need = [], names = new Set(ids.map(i => P[i].n)); for (const id of ids) { if (have[id]) have[id]--; else need.push(id); }
   const keep = new Set(); for (const id of ids) { const m = pit.find(m => m.id == id && !keep.has(m)); if (m) keep.add(m); }
   const max = G.size - need.length; for (const m of shuffle([...pit])) if (pit.length > Math.min(max, G.size - 3 - need.length) && !keep.has(m)) gone(m);
-  need.forEach(id => spawn(id)); const fam = new Set(ids.map(i => P[i].t));
+  need.forEach(id => spawn(id));
+  // Two clanmates per root when there is room, so a clan narrows the search without giving the answer.
+  const kin = shuffle([...new Set(all.flatMap(q => q.p.map(x => x[0])))]).filter(i => !names.has(P[i].n)), out = new Set();
+  for (let n = 0; n < 2; n++) for (const t of new Set(ids.map(i => P[i].t))) { const i = kin.find(i => P[i].t == t && !out.has(P[i].n)); if (i != null && pit.length < G.size - 1) { out.add(P[i].n); spawn(i); } }
+  const fam = new Set(ids.map(i => P[i].t));
   while (pit.length < G.size) { const near = Math.random() < .4, next = G.queue[G.n]; let q = next && next.p.length && Math.random() < .35 ? next : any(all); for (let t = 0; t < 12 && (!q.p.length || near && !q.p.some(x => fam.has(P[x[0]].t) && !ids.includes(x[0]))); t++) q = any(all); if (q.p.length) spawn(any(q.p)[0]); }
 }
 // Kanji that are not built from two radicals stand in the pit as whole monsters.
 const soloId = new Map();
-function spawnSolo(q) { if (!soloId.has(q)) soloId.set(q, P.push({ g: q.k, n: q.w, t: Object.keys(Mon.FAM)[q.k.codePointAt(0) % 11], b: [8, 8, 101, 101], s: q.s, k: q }) - 1); return spawn(soloId.get(q)); }
+function spawnSolo(q) { if (!soloId.has(q)) soloId.set(q, P.push({ g: q.k, n: q.w, t: Mon.clan(q), b: [8, 8, 101, 101], s: q.s, k: q }) - 1); return spawn(soloId.get(q)); }
 window.__gattai = () => ({ hurl, same, foe, G, pit, P, L, S, toggle }); // for tests
 
 async function wave(k, n, fresh) {
@@ -218,29 +222,32 @@ function say(html, d = 2.6, cls = '') { const e = $('say'); e.innerHTML = html; 
 function sayStep(dt) { if (sayT > 0 && (sayT -= dt) <= 0) $('say').hidden = true; }
 // Helium voice: the smaller the kanji, the squeakier.
 // Without a Japanese system voice, short cries stay silent so the slower Claude voice keeps up with whole phrases.
-const squeal = (t, short) => { if (!short || jaVoice) speak(t, 1.9); };
+const squeal = (t, short) => { if (!short || jaVoice) speak(t, clamp((foe?.pitch || 1.2) + .3, .5, 2)); };
+const crest = (t, cls = '') => `<i class="crest ${cls}" lang="ja" style="background:${Mon.FAM[t].i}">${Mon.FAM[t].k}</i>`;
 function heckle() {
   const k = G.k, v = k.v[G.said++ % k.v.length], noun = /[一-龯々]$/.test(v[0]); G.talk = 6 + Math.random() * 3; FX.squeak(.8 + Math.random() * .5); foe.flap = 1;
   if (v[3] && G.said % 2 == 0) { say(`<p lang="ja">${mine(ruby(v[3][0]), k.k)}</p>`, 5); squeal(plain(v[3][0])); }
-  else { const f = any(noun ? BOAST : SHOUT); say(`<b lang="ja">${mine(esc(f(v[0])), k.k)}</b><em lang="ja">${esc(v[0])}＝${esc(v[1])}</em>`, 4); squeal(f(v[1])); }
+  else { const f = any(noun ? BOAST : SHOUT); const y = Mon.FAM[foe.clan].y; say(`<b lang="ja">${mine(esc(f(v[0])), k.k)}<br>${y}</b><em lang="ja">${esc(v[0])}＝${esc(v[1])}</em>`, 4); squeal(f(v[1]) + y); }
 }
 function roots() {
   const k = G.k, hit = foe?.balloon ? foe.hits : [], groups = G.groups || [], col = i => { const j = groups.findIndex(a => a.includes(i)); return j >= 0 ? hit[j] : hit.length && hit.every(Boolean); };
-  $('asklabel').textContent = G.isNew ? 'New! True name' : '';
-  const kw = $('keyword'); kw.style.fontSize = ''; kw.textContent = G.isNew ? k.w : k.p.length ? 'Throw its roots!' : 'No roots. Pelt it!';
-  $('sockets').className = G.need > 3 ? 'many' : ''; $('sockets').innerHTML = groups.map((q, i) => `<div class="sock ${hit[i] ? 'hit' : ''}"><span>${k.p.length ? hit[i] ? partSVG(P[k.p[i][0]], '#fff') : '?' : ''}</span>${k.p.length && hit[i] ? esc(P[k.p[i][0]].n) : ''}</div>`).join('');
-  $('mini').innerHTML = `<svg viewBox="4 4 101 101" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${k.k}">${k.s.map((d, i) => `<path stroke="${col(i) ? '#d92a17' : '#1d0d18'}" d="${d}"/>`).join('')}</svg>`;
-  for (let f = 32; f > 13 && kw.scrollWidth > kw.clientWidth; f -= 1.5) kw.style.fontSize = f + 'px';
+  const open = S.spoil && G.isNew, clans = foe?.clans || (k.p.length ? k.p.map(q => P[q[0]].t) : groups.map(() => Mon.clan(k)));
+  $('asklabel').textContent = open ? 'New! True name' : G.isNew ? 'New!' : '';
+  const kw = $('keyword'); kw.style.fontSize = ''; kw.textContent = open ? k.w : k.p.length ? 'Throw its roots!' : 'Pelt it!';
+  $('sockets').className = G.need > 3 ? 'many' : ''; $('sockets').innerHTML = groups.map((q, i) => `<div class="sock ${hit[i] ? 'hit' : 'clan'}"><span lang="ja" style="--c:${Mon.FAM[clans[i]].i}">${hit[i] && k.p.length ? partSVG(P[k.p[i][0]], '#fff') : Mon.FAM[clans[i]].k}</span>${k.p.length && hit[i] ? esc(P[k.p[i][0]].n) : Mon.FAM[clans[i]].n}</div>`).join('');
+  const c = Mon.ink(k, k.p.length ? undefined : []); $('mini').innerHTML = `<svg viewBox="4 4 101 101" fill="none" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${k.k}">${k.s.map((d, i) => `<path stroke="${col(i) ? '#e23a26' : c[i].c}" d="${d}"/>`).join('')}</svg>`;
+  for (let f = 32; f > 13 && (kw.scrollWidth > kw.clientWidth || kw.offsetHeight > f * 2.4); f -= 1.5) kw.style.fontSize = f + 'px';
 }
 async function balloonWave(k, n) {
   const m = S.m[k.k], N = Math.min(4, k.s.length), groups = k.p.length ? k.p.map(q => q[1]) : Array.from({ length: N }, (_, j) => k.s.map((_, i) => i).filter(i => i * N / k.s.length >= j && i * N / k.s.length < j + 1));
   if (foe) { town.s.remove(foe.g); foe.drop?.(); foe = null; }
-  Object.assign(G, { mode: 'balloon', fresh: 1, k, groups, solo: !k.p.length, need: groups.length, sel: [], gauge: 0, miss: 0, hint: 0, attacks: 0, landed: 0, said: rand(6), talk: .1, isNew: !m && !G.boss, phase: 'intro' });
+  Object.assign(G, { mode: 'balloon', fresh: 1, k, groups, solo: !k.p.length, need: groups.length, sel: [], gauge: 0, miss: 0, hint: 0, attacks: 0, landed: 0, said: rand(6), talk: 2, isNew: !m && !G.boss, phase: 'intro' });
   G.names = !G.isNew && !G.solo; G.left = groups.map((_, i) => i); stock(k); $('app').dataset.mode = 'balloon';
   foe = Mon.balloon(k, groups, G.boss); foe.size = G.boss ? 1.25 : 1.1; foe.g.visible = false; town.s.add(foe.g); foe.g.position.set(1.8, 2.75, -2.6);
   $('wave').textContent = G.boss ? 'Boss ' + '●'.repeat(G.bossHP) : `Wave ${n} of ${G.queue.length}`; roots();
   // pumped up from nothing, one squeaky breath at a time
   foe.g.visible = true; for (let i = 1; i <= 4; i++) { const a = (i - 1) / 4, b = i / 4; FX.pump(i); await tween(.17, t => { const q = a + (b - a) * t; foe.puff = q * (1 + Math.sin(t * Math.PI) * .22); }, back); } foe.puff = 1; FX.squeak();
+  { const f = Mon.FAM[foe.clan]; say(`<b lang="ja">${f.y}</b><em>${crest(foe.clan)} ${f.n} clan</em>`, 1.8); squeal(f.y, 1); if (f.p < 1) FX.roar(.8 + f.p); }
   G.phase = 'pick'; const r = await new Promise(res => G.done = res); $('app').dataset.mode = ''; return r;
 }
 function balloonHelp() { const seen = new Set(); for (const i of G.left) { const m = G.solo ? null : pit.find(p => !p.fly && !seen.has(p) && same(p.id, G.k.p[i][0])); if (m) { seen.add(m); m.cue = true; m.hop = 0; } } }
@@ -373,10 +380,10 @@ function over(win) {
   const ks = [...g.log.keys()], html = $('sheetbox'); $('sheet').hidden = false; const wire = () => { html.querySelectorAll('.got button').forEach(b => b.onclick = () => { const keep = html.innerHTML; study(ks[b.dataset.i], () => { html.innerHTML = keep; wire(); }); }); $('again').onclick = () => start(); if ($('retry')) $('retry').onclick = () => start(miss); $('home').onclick = toMenu; }; wire();
 }
 function study(k, close) {
-  const h = $('sheetbox'), f = a => a.map(esc).join('、'); h.innerHTML = `<div class="big">${kanjiSVG(k, 'draw')}<div><h2>${esc(k.w)}</h2><div class="parts">${recipe(k)}</div><div style="font-size:15px;margin-top:6px" lang="ja">${f([...new Set(k.r[0])])}<br>${f([...new Set(k.r[1])])}</div></div></div><ul class="words">${k.v.map((v, i) => `<li><b lang="ja">${esc(v[0])}</b><span lang="ja">${esc(v[1])}</span><br>${esc(v[2])}${v[3] ? `<p lang="ja">${ruby(v[3][0])}<small lang="en">${esc(v[3][1])}</small></p>` : ''}</li>`).join('')}</ul><div class="acts"><button id="say">Make it shout</button><button class="main" id="shut">Close</button></div>`;
-  h.scrollTop = 0; $('sheet').hidden = false; $('say').onclick = () => { audio(); FX.roar(1.1); speak(k.v.map(v => v[1]).join('！') + '！', .7); }; $('shut').onclick = close;
+  const h = $('sheetbox'), f = a => a.map(esc).join('、'); h.innerHTML = `<div class="big">${kanjiSVG(k, 'draw')}<div><h2>${esc(k.w)}</h2><div class="parts">${recipe(k)}</div><div style="font-size:15px;margin-top:6px" lang="ja">${f([...new Set(k.r[0])])}<br>${f([...new Set(k.r[1])])}</div></div></div><ul class="words">${k.v.map((v, i) => `<li><b lang="ja">${esc(v[0])}</b><span lang="ja">${esc(v[1])}</span><br>${esc(v[2])}${v[3] ? `<p lang="ja">${ruby(v[3][0])}<small lang="en">${esc(v[3][1])}</small></p>` : ''}</li>`).join('')}</ul><div class="acts"><button id="shoutit">Make it shout</button><button class="main" id="shut">Close</button></div>`;
+  h.scrollTop = 0; $('sheet').hidden = false; $('shoutit').onclick = () => { audio(); FX.roar(1.1); speak(k.v.map(v => v[1]).join('！') + '！', .7); }; $('shut').onclick = close;
 }
-function pause(on) { if (!G || G.phase == 'over' || G.paused == on) return; G.paused = on; $('sheet').hidden = !on; if (on) { try { synth?.cancel(); } catch { } $('sheetbox').innerHTML = `<h2>Paused</h2><p>Balloon kanji: throw the roots it is made of, then call its true name. Big invaders: fuse the roots that build the keyword, then answer the battle cry.</p><div class="acts"><button class="main" id="go">Resume</button><button id="snd"></button><button id="vce"></button><button id="home">Quit to menu</button></div>`; const lab = () => { $('snd').textContent = 'Sound ' + (S.sound ? 'on' : 'off'); $('vce').textContent = 'Voice ' + (S.voice ? 'on' : 'off'); }; lab(); $('snd').onclick = () => { S.sound = !S.sound; save(); lab(); }; $('vce').onclick = () => { S.voice = !S.voice; save(); lab(); }; $('go').onclick = () => pause(false); $('home').onclick = toMenu; } }
+function pause(on) { if (!G || G.phase == 'over' || G.paused == on) return; G.paused = on; $('sheet').hidden = !on; if (on) { try { synth?.cancel(); } catch { } $('sheetbox').innerHTML = `<h2>Paused</h2><p>Living kanji: throw the roots it is made of, then call its true name. Each part wears the colour and crest of its root’s clan, so look for that clan below. Big invaders: fuse the roots that build the keyword, then answer the battle cry.</p><div class="acts"><button class="main" id="go">Resume</button><button id="snd"></button><button id="vce"></button><button id="home">Quit to menu</button></div>`; const lab = () => { $('snd').textContent = 'Sound ' + (S.sound ? 'on' : 'off'); $('vce').textContent = 'Voice ' + (S.voice ? 'on' : 'off'); }; lab(); $('snd').onclick = () => { S.sound = !S.sound; save(); lab(); }; $('vce').onclick = () => { S.voice = !S.voice; save(); lab(); }; $('go').onclick = () => pause(false); $('home').onclick = toMenu; } }
 $('pause').onclick = () => pause(true); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G) pause(true); AC?.suspend(); } else AC?.resume(); });
 addEventListener('keydown', e => { if (e.key == 'Escape') { if (!$('dex').hidden) $('dex').hidden = true; else if (G) pause(!G.paused); } else if (G?.phase == 'quiz' && !G.paused && '123'.includes(e.key)) $('opts').children[e.key - 1]?.click(); else if (G?.phase == 'shout' && e.key == ' ') G.skip = true; });
 
@@ -388,18 +395,26 @@ function menu() {
   for (const l in L) for (const k of L[l]) levelOf[k.k] = l;
   seg('levels', LV.map(([v, t]) => [v, `${t}<small>${COUNT[v]}</small><i style="--p:${mastered(v) / COUNT[v] * 100}%"></i>`]), S.lv, v => { S.lv = +v; load(+v || 5).then(menu).catch(() => { }); });
   seg('pool', [['top', S.lv ? 'Top 100' : 'Top 200'], ['all', 'All'], ['weak', 'My weak ones']], S.pool, v => S.pool = v); seg('speed', SPEED.map((s, i) => [i, s.n]), S.speed, v => S.speed = +v);
-  for (const [id, t] of [['tags', 'Name tags'], ['voice', 'Voice'], ['sound', 'Sound']]) { const b = $('t-' + id); b.textContent = t; b.setAttribute('aria-pressed', S[id]); b.onclick = () => { S[id] = !S[id]; save(); menu(); }; }
+  for (const [id, t] of [['tags', 'Name tags'], ['spoil', 'Show new names'], ['voice', 'Voice'], ['sound', 'Sound']]) { const b = $('t-' + id); b.textContent = t; b.setAttribute('aria-pressed', S[id]); b.onclick = () => { S[id] = !S[id]; save(); menu(); }; }
 }
 function toMenu() { quit(); $('sheet').hidden = true; $('app').dataset.screen = 'menu'; $('menu').hidden = false; menu(); layout(); parade(); }
 $('start').onclick = () => start(); let dexLv = 5;
 $('opendex').onclick = () => { dexLv = S.lv || 5; $('dex').hidden = false; dex(); }; $('dexclose').onclick = () => { $('dex').hidden = true; };
 async function dex() {
-  $('dextabs').innerHTML = LV.slice(0, 5).map(([v, t]) => `<button data-v="${v}" aria-checked="${v == dexLv}" role="radio">${t}</button>`).join(''); for (const b of $('dextabs').children) b.onclick = () => { dexLv = +b.dataset.v; dex(); };
-  const l = dexLv; if (!L[l]) { $('grid').textContent = 'Loading…'; try { await load(l); } catch { $('grid').textContent = 'Could not load this level. Tap the tab to try again.'; return; } menu(); if (l != dexLv) return; }
+  $('dextabs').innerHTML = [...LV.slice(0, 5), [9, 'Clans']].map(([v, t]) => `<button data-v="${v}" aria-checked="${v == dexLv}" role="radio">${t}</button>`).join(''); for (const b of $('dextabs').children) b.onclick = () => { dexLv = +b.dataset.v; dex(); };
+  const l = dexLv; $('grid').className = l == 9 ? 'clans' : ''; if (l == 9) return clans(); if (!L[l]) { $('grid').textContent = 'Loading…'; try { await load(l); } catch { $('grid').textContent = 'Could not load this level. Tap the tab to try again.'; return; } menu(); if (l != dexLv) return; }
   const c = [0, 0, 0, 0]; for (const k of L[l]) c[S.m[k.k]?.[0] || 0]++; const seen = L[l].filter(k => S.m[k.k]).length;
   $('dexinfo').textContent = `${seen} of ${L[l].length} met, ${c[3]} mastered. Win a kanji cleanly three times to turn it red. A blue edge means you missed it last time. Most common first.`;
   $('grid').innerHTML = L[l].map((k, i) => `<button lang="ja" data-i="${i}" aria-label="${k.k} ${esc(k.w)}" class="s${S.m[k.k]?.[0] || 0} ${S.m[k.k]?.[2] ? 'bad' : ''}">${k.k}</button>`).join('');
   $('grid').onclick = e => { const b = e.target.closest('button'); if (b) study(L[l][b.dataset.i], () => { $('sheet').hidden = true; }); };
+}
+// The clans page: every root grouped by clan, the ones used by most kanji first.
+async function clans() {
+  $('dexinfo').textContent = 'Every root belongs to one of 13 clans, by what its name means. Its colour, markings and hat show the clan.'; $('grid').onclick = null; $('grid').textContent = 'Loading…';
+  try { await Promise.all([5, 4, 3, 2, 1].map(load)); } catch { $('grid').textContent = 'Could not load the clans. Tap the tab to try again.'; return; } if (dexLv != 9) return;
+  const n = {}; for (const k of Object.values(L).flat()) for (const q of k.p) n[q[0]] = (n[q[0]] || 0) + 1;
+  $('grid').innerHTML = Object.entries(Mon.FAM).map(([t, f]) => { const a = P.map((p, i) => [p, n[i] || 0]).filter(([p, c]) => p.t == t && c && !p.k).sort((x, y) => y[1] - x[1]); return `<details data-t="${t}" style="--c:${f.i}"><summary>${crest(t, 'xl')}<span><b>${f.n}</b><span lang="ja">${f.y}</span> ${f.e}</span><small>${a.length} roots</small></summary><div></div></details>`; }).join('');
+  $('grid').querySelectorAll('details').forEach(d => d.ontoggle = () => { const e = d.lastElementChild; if (!d.open || e.innerHTML) return; e.innerHTML = P.map((p, i) => [p, n[i] || 0]).filter(([p, c]) => p.t == d.dataset.t && c && !p.k).sort((x, y) => y[1] - x[1]).map(([p]) => `<figure>${partSVG(p, Mon.FAM[p.t].i)}<figcaption>${esc(p.n)}</figcaption></figure>`).join(''); });
 }
 let demo = null, demoT = 0;
 function parade() { if (!L[5] || !P || G) return; clearStage(); const k = any(L[5].filter(q => q.p.length > 1)); hero = Mon.kaiju(k, P); hero.g.scale.setScalar(1.6); hero.g.position.set(-1.9, 1.95, 1); hero.g.rotation.y = .25; town.s.add(hero.g); const e = any(L[5].filter(q => q.p.length > 1 && q != k)); foe = Mon.balloon(e, e.p.map(q => q[1]), 0); foe.g.position.set(2.2, cam.aspect < 1.1 ? 1.9 : 3, cam.aspect < 1.1 ? -4 : -1.5); town.s.add(foe.g); foe.size = 1; demoT = 6; }

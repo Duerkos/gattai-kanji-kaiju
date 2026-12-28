@@ -1,6 +1,6 @@
 # Gattai! Kanji kaiju
 
-A browser game for reviewing 2,014 JLPT kanji (N5 to N1). Most enemies are the kanji themselves, blown up like balloon animals. They squeal phrases that use their own kanji. Throw the right roots from the pit and each part of the balloon turns hurt red, then call its true name (the keyword) to hear its last words and watch it fly off and pop.
+A browser game for reviewing 2,014 JLPT kanji (N5 to N1). Most enemies are the kanji themselves, blown up like balloon animals. Every root belongs to one of 13 clans (water, fire, beast, tool…), and each part of the enemy wears its root's clan as a hint. They squeal phrases that use their own kanji. Throw the right roots from the pit and each part of the balloon turns hurt red, then call its true name (the keyword) to hear its last words and watch it fly off and pop.
 
 Waves 3 and 6 are fusion waves: tap the radicals that build a keyword and they fuse into a kaiju that shouts one of its own words. The boss brings back the kanji you missed.
 
@@ -17,9 +17,10 @@ Then open http://localhost:8000. It has no build step.
 - `balloon.js`: the balloon kanji enemies, inflated from stroke data
 - `monsters.js`: every 3D creature and the city, built from code
 - `n5.json` to `n1.json`: one kanji per line. `k` kanji, `w` keyword, `r` readings, `s` strokes, `p` radicals as [index in parts.json, stroke indexes], `v` words as [word, reading, meaning, [sentence, translation]]
-- `parts.json`: the 854 radical monsters. `g` glyph, `n` name, `t` family, `s` strokes, `b` bounds
+- `parts.json`: the 854 radical monsters. `g` glyph, `n` name, `t` clan, `s` strokes, `b` bounds
 - `three.min.js`: three.js r128 (MIT)
 - `tools/build.py`, `tools/dec.py`: how the JSON was made. The source paths point at local downloads and need editing before a rerun.
+- `tools/clans.py`: sorts the roots into clans by name and writes `t` in `parts.json`. Run it after `build.py`. To move a root to another clan, edit its lists.
 - `tools/play.mjs`: plays a full bout in headless Chrome
 
 ## Sources

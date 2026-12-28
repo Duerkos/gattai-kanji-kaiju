@@ -2,15 +2,46 @@
 {
 const T = THREE;
 const INK = 0x1d0d18, PAPER = '#fff6dc';
-// One colour of ink per radical slot, used on the kaiju's belly and on every card.
-const INKS = ['#d92a17', '#0a7ea4', '#7a2fb5', '#b85a00', '#2f7d32'];
-// Eleven monster families. A radical's family sets its colour and headgear.
+// Thirteen clans, grouped by what a root's name means. c: hide, a: headgear, i: ink that reads on paper,
+// k: crest, n: name, y: battle noise, e: what the noise is, p: voice pitch, m: how it moves.
 const FAM = {
-  water: { c: 0x2f9be8, a: 0xbfeaff }, fire: { c: 0xff6a1a, a: 0xffd21f }, plant: { c: 0x4fb34a, a: 0x1f7a3a },
-  earth: { c: 0xb9793f, a: 0x7d4b25 }, blade: { c: 0x9fb0bd, a: 0xf2f6f8 }, human: { c: 0xffb48a, a: 0x43202c },
-  flesh: { c: 0xff7fa5, a: 0xc92f62 }, beast: { c: 0x9a63d6, a: 0xf0c3ff }, house: { c: 0xe04a34, a: 0x2b4a6b },
-  sky: { c: 0xffc930, a: 0xffffff }, spirit: { c: 0x35c7b0, a: 0xeafff9 }
+  water: { c: 0x2f6ff0, a: 0xbfeaff, i: '#1b5fc4', k: '水', n: 'Water', y: 'ザブーン！', e: 'Splash!', p: 1.5, m: 'sway' },
+  fire: { c: 0xff8a1a, a: 0xffd21f, i: '#c25400', k: '火', n: 'Fire', y: 'メラメラ！', e: 'Blaze!', p: 1.8, m: 'bob' },
+  plant: { c: 0x4fb84a, a: 0x1f7a3a, i: '#2a7a30', k: '木', n: 'Plant', y: 'ワサワサ！', e: 'Rustle!', p: 1.6, m: 'sway' },
+  earth: { c: 0xb07a45, a: 0x7d4b25, i: '#75451f', k: '土', n: 'Earth', y: 'ゴロゴロ！', e: 'Rumble!', p: .6, m: 'hop' },
+  tool: { c: 0x9aa3a8, a: 0xf2f6f8, i: '#4d5d69', k: '具', n: 'Tool', y: 'ガチャン！', e: 'Clank!', p: 1, m: 'spin' },
+  folk: { c: 0xffd9b0, a: 0x43202c, i: '#9c5230', k: '人', n: 'Folk', y: 'でござる！', e: 'It is I!', p: 1.2, m: 'hop' },
+  body: { c: 0xff86b4, a: 0xc92f62, i: '#c22a70', k: '体', n: 'Body', y: 'ドキドキ！', e: 'Ba-dump!', p: 1.9, m: 'bob' },
+  beast: { c: 0x9a63d6, a: 0xf0c3ff, i: '#7431b0', k: '獣', n: 'Beast', y: 'ガオー！', e: 'Roar!', p: .7, m: 'hop' },
+  house: { c: 0x4a58c0, a: 0xffb03b, i: '#2f3a9c', k: '家', n: 'House', y: 'ガララッ！', e: 'Door slam!', p: .8, m: 'sway' },
+  sky: { c: 0x74d6ff, a: 0xffffff, i: '#0f7f9e', k: '空', n: 'Sky', y: 'ピカーッ！', e: 'Flash!', p: 1.7, m: 'bob' },
+  spirit: { c: 0x2fc4a8, a: 0xeafff9, i: '#0a7565', k: '霊', n: 'Spirit', y: 'ヒュ〜ドロドロ…', e: 'Whooo…', p: .5, m: 'bob' },
+  sign: { c: 0xffe03a, a: 0x1d0d18, i: '#806600', k: '字', n: 'Sign', y: 'ビシッ！', e: 'Snap!', p: 1.4, m: 'spin' },
+  move: { c: 0xb4ea3a, a: 0xff5fa0, i: '#567800', k: '動', n: 'Motion', y: 'ビューン！', e: 'Zoom!', p: 2, m: 'spin' }
 };
+// Each clan's hide has its own markings, so clans can be told apart without colour too.
+const HIDE = {
+  water(x) { x.lineWidth = 5; for (const y of [14, 46]) { x.beginPath(); for (let i = -4; i < 72; i += 2) x.lineTo(i, y + Math.sin(i / 64 * Math.PI * 4) * 6); x.stroke(); } },
+  fire(x) { for (const q of [0, 32]) { x.beginPath(); x.moveTo(q + 2, 64); x.quadraticCurveTo(q + 4, 30, q + 18, 12); x.quadraticCurveTo(q + 18, 36, q + 30, 64); x.fill(); } },
+  plant(x) { for (const [a, b, r] of [[16, 18, .7], [46, 48, -.7]]) { x.beginPath(); x.ellipse(a, b, 13, 6, r, 0, 7); x.fill(); } },
+  earth(x) { for (const [a, b, r] of [[12, 12, 7], [42, 22, 5], [24, 44, 8], [54, 52, 6]]) { x.beginPath(); x.moveTo(a + r, b); for (let i = 1; i < 5; i++) x.lineTo(a + Math.cos(i * 1.257) * r, b + Math.sin(i * 1.257) * r); x.fill(); } },
+  tool(x) { x.lineWidth = 4; x.strokeRect(0, 0, 64, 64); for (const a of [16, 48]) for (const b of [16, 48]) { x.beginPath(); x.arc(a, b, 5, 0, 7); x.fill(); } },
+  folk(x) { x.lineWidth = 3; for (let i = 0; i < 64; i += 16) { x.strokeRect(i, 0, 0, 64); x.strokeRect(0, i, 64, 0); } },
+  body(x) { for (const [a, b] of [[16, 18], [48, 48]]) { x.beginPath(); x.moveTo(a, b + 10); x.bezierCurveTo(a - 20, b - 4, a - 6, b - 16, a, b - 5); x.bezierCurveTo(a + 6, b - 16, a + 20, b - 4, a, b + 10); x.fill(); } },
+  beast(x) { for (const q of [8, 40]) { x.beginPath(); x.moveTo(q, 0); x.quadraticCurveTo(q + 18, 32, q, 64); x.lineTo(q + 9, 64); x.quadraticCurveTo(q + 24, 32, q + 9, 0); x.fill(); } },
+  house(x) { x.lineWidth = 4; for (const y of [0, 32]) { x.strokeRect(-4, y, 72, 32); x.strokeRect(y ? 16 : 48, y, 0, 32); } },
+  sky(x) { for (const [a, b] of [[16, 16], [48, 48]]) { x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 5 : 13; x.lineTo(a + Math.sin(i * .628) * r, b - Math.cos(i * .628) * r); } x.fill(); } },
+  spirit(x) { x.lineWidth = 5; for (const [a, b] of [[16, 16], [48, 48]]) { x.beginPath(); for (let i = 0; i < 26; i++) x.lineTo(a + Math.cos(i * .45) * i * .5, b + Math.sin(i * .45) * i * .5); x.stroke(); } },
+  sign(x) { x.fillRect(0, 0, 32, 32); x.fillRect(32, 32, 32, 32); },
+  move(x) { x.lineWidth = 9; for (const q of [-18, 14, 46]) { x.beginPath(); x.moveTo(q, -4); x.lineTo(q + 20, 32); x.lineTo(q, 68); x.stroke(); } }
+};
+const hideTex = {}, hides = {};
+function markings(t, u = 1, v = 1) {
+  return hideTex[t + u] ||= (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.fillStyle = x.strokeStyle = t == 'sign' ? '#dba400' : t == 'house' ? '#8f96e0' : '#b9a9b4'; HIDE[t](x); const m = new T.CanvasTexture(c); m.wrapS = m.wrapT = T.RepeatWrapping; m.repeat.set(u, v); m.anisotropy = 4; return m; })();
+}
+const hide = t => hides[t] ||= Object.assign(new T.MeshPhongMaterial({ color: FAM[t].c, map: markings(t, 6, 3), shininess: 70, specular: 0x444444 }), { keep: 1 });
+// One ink per root: its clan's ink, darker when the same clan turns up twice in a kanji.
+const inks = k => k.p.map((q, i) => { const t = Mon.P[q[0]].t, n = k.p.slice(0, i).filter(o => Mon.P[o[0]].t == t).length, c = new T.Color(FAM[t].i); return '#' + c.offsetHSL(0, 0, n % 2 ? .17 : n ? -.1 : 0).getHexString(); });
 const sph = new T.SphereGeometry(1, 28, 20), sph2 = new T.SphereGeometry(1, 14, 10), cone = new T.ConeGeometry(1, 1, 16),
   cone4 = new T.ConeGeometry(1, 1, 4), rock = new T.DodecahedronGeometry(1), box = new T.BoxGeometry(1, 1, 1),
   tor = new T.TorusGeometry(1, .2, 10, 26), plane = new T.PlaneGeometry(1, 1), cyl = new T.CylinderGeometry(1, 1, 1, 14);
@@ -31,12 +62,14 @@ const HAT = {
   fire(g, a) { [-.4, 0, .4].forEach((x, i) => { add(g, cone, mat(i == 1 ? a : 0xff9a1f), [x, 1.05 + (i == 1 ? .2 : 0), -.05], [.27, i == 1 ? .95 : .6, .27], [0, 0, x * .5]); }); },
   plant(g, a) { add(g, cyl, mat(a), [0, 1.05, 0], [.07, .4, .07], 0, .05); add(g, sph2, mat(0x8fe05a), [-.33, 1.3, 0], [.36, .14, .22], [0, 0, -.45]); add(g, sph2, mat(0x8fe05a), [.33, 1.34, 0], [.36, .14, .22], [0, 0, .5]); },
   earth(g, a) { add(g, rock, mat(a), [-.42, .92, -.1], .3); add(g, rock, mat(0xd8a064), [.05, 1.08, -.1], .34); add(g, rock, mat(a), [.5, .88, -.1], .26); },
-  blade(g, a) { add(g, cone, mat(a), [-.5, 1.05, 0], [.15, .75, .15], [0, 0, .45]); add(g, cone, mat(a), [.5, 1.05, 0], [.15, .75, .15], [0, 0, -.45]); },
-  human(g, a) { add(g, sph2, mat(a), [0, .74, -.16], [.74, .42, .7]); add(g, sph2, mat(a), [0, 1.3, -.1], .23); },
-  flesh(g, a) { for (const x of [-.36, .36]) { add(g, cyl, mat(a), [x, 1.08, 0], [.05, .42, .05], [0, 0, -x * .8], .05); add(g, sph2, mat(a), [x * 1.4, 1.34, 0], .17); } },
+  tool(g, a) { add(g, cone, mat(a), [-.5, 1.05, 0], [.15, .75, .15], [0, 0, .45]); add(g, cone, mat(a), [.5, 1.05, 0], [.15, .75, .15], [0, 0, -.45]); },
+  folk(g, a) { add(g, sph2, mat(a), [0, .74, -.16], [.74, .42, .7]); add(g, sph2, mat(a), [0, 1.3, -.1], .23); },
+  body(g, a) { for (const x of [-.36, .36]) { add(g, cyl, mat(a), [x, 1.08, 0], [.05, .42, .05], [0, 0, -x * .8], .05); add(g, sph2, mat(a), [x * 1.4, 1.34, 0], .17); } },
   beast(g, a) { for (const x of [-.52, .52]) { add(g, cone4, mat(FAM.beast.c), [x, 1, 0], [.34, .62, .22], [0, 0, -x * .6]); add(g, cone4, mat(a), [x, .97, .1], [.17, .36, .14], [0, 0, -x * .6], 0); } },
   house(g, a) { add(g, cone4, mat(a), [0, 1.16, 0], [.98, .55, .98], [0, .78, 0]); add(g, sph2, mat(0xffd21f), [0, 1.5, 0], .12); },
   sky(g, a) { const t = add(g, tor, mat(a), [0, 1.3, 0], [.48, .48, .48], [1.25, 0, 0], 0); t.userData.spin = 1; add(g, sph2, mat(a), [-.3, .98, -.1], .22); add(g, sph2, mat(a), [.05, 1.05, -.1], .27); add(g, sph2, mat(a), [.38, .97, -.1], .2); },
+  sign(g, a) { add(g, box, mat(0xf4efe0), [0, 1.22, 0], [.95, .5, .12], [0, 0, .08]); for (const y of [1.12, 1.3]) add(g, box, mat(a), [0, y, .08], [.6, .06, .05], [0, 0, .08], 0); add(g, cyl, mat(0xb9793f), [0, .95, -.02], [.05, .4, .05]); },
+  move(g, a) { add(g, tor, mat(a), [0, .82, 0], [.62, .62, .9], [Math.PI / 2 - .18, 0, 0], 0); for (const q of [-.3, .1]) add(g, cone, mat(a), [.82, .95 + q * .6, -.3], [.12, .75, .06], [0, 0, -1.5 + q]); },
   spirit(g, a) { add(g, cone, mat(a), [0, 1.15, 0], [.16, .72, .16]); add(g, sph2, mat(a, { emissive: 0x338877 }), [-.85, .95, 0], .15); add(g, sph2, mat(a, { emissive: 0x338877 }), [.85, .95, 0], .15); }
 };
 // strokes: [{d, c}]; b: [x0,y0,x1,y1] or null for the whole 109-unit square
@@ -53,7 +86,7 @@ function belly(x, word) {
 function face(list, b, r, big, word) {
   const n = big ? 512 : 256, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true }); x.scale(n / 256, n / 256);
   x.fillStyle = PAPER; x.strokeStyle = '#1d0d18'; x.lineWidth = 6; x.beginPath(); x.ellipse(128, 150, 92, 88, 0, 0, 7); x.fill(); x.stroke();
-  if (word) belly(x, word); else strokes(x, list, b, 128, 152, big ? 132 : 112, big ? 9 : 11);
+  if (word) belly(x, word); else strokes(x, list, b, 128, 152, big ? 132 : 112, big ? 6 : 8);
   const m = r() * 4 | 0; x.lineWidth = 6; x.fillStyle = '#1d0d18'; x.beginPath();
   if (m == 0) { x.arc(128, 38, 24, .15, Math.PI - .15); x.closePath(); x.fill(); x.fillStyle = '#ff5b6e'; x.beginPath(); x.ellipse(128, 57, 11, 5, 0, 0, 7); x.fill(); }
   else if (m == 1) { x.moveTo(98, 40); x.lineTo(158, 40); x.stroke(); x.fillStyle = '#fff'; for (const q of [108, 138]) { x.beginPath(); x.moveTo(q, 42); x.lineTo(q + 6, 57); x.lineTo(q + 12, 42); x.fill(); x.lineWidth = 3; x.stroke(); } }
@@ -73,14 +106,14 @@ function tag(name) {
   x.font = f(44); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, w / 2, 33, w - 24);
   const m = new T.Mesh(plane, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthTest: false })); m.scale.set(w / 124, .5, 1); m.renderOrder = 5; return m;
 }
-const drop = g => g.traverse(o => { if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } });
+const drop = g => g.traverse(o => { if (o.material && o.material.map && !o.material.keep) { o.material.map.dispose(); o.material.dispose(); } });
 
 // A radical monster: radius 1, faces +z.
 function radical(p, word) {
   const r = rng(p.g + p.n), f = FAM[p.t], g = new T.Group(), b = new T.Group(); g.add(b);
-  const sx = .93 + r() * .12, sy = .92 + r() * .1, hue = new T.Color(f.c); hue.offsetHSL((r() - .5) * .05, 0, (r() - .5) * .1);
+  const sx = .93 + r() * .12, sy = .92 + r() * .1;
   for (const x of [-.45, .45]) add(b, sph2, mat(f.a), [x, -.88, .15], [.3, .2, .34]);
-  add(b, sph, mat(hue.getHex()), [0, 0, 0], [sx, sy, .85], 0, .08);
+  add(b, sph, hide(p.t), [0, 0, 0], [sx, sy, .85], 0, .08);
   HAT[p.t](b, f.a);
   const m = new T.Mesh(plane, new T.MeshBasicMaterial({ map: face(p.s.map(d => ({ d, c: '#1d0d18' })), p.b, r, 0, word && p.n), transparent: true })); m.position.set(0, -.12, .98); m.scale.setScalar(1.84); b.add(m);
   const eye = eyes(b, r), name = tag(p.n); name.position.set(0, -1, 1.6); g.add(name);
@@ -88,10 +121,10 @@ function radical(p, word) {
 }
 // A fused kaiju takes its hide from the first radical and its spikes, arms and tail from the others.
 function kaiju(k, parts) {
-  const r = rng(k.k), ps = k.p.length ? k.p.map(q => parts[q[0]]) : [{ t: Object.keys(FAM)[k.k.codePointAt(0) % 11] }], g = new T.Group(), b = new T.Group(); g.add(b);
+  const r = rng(k.k), ps = k.p.length ? k.p.map(q => parts[q[0]]) : [{ t: clan(k) }], g = new T.Group(), b = new T.Group(); g.add(b);
   const A = FAM[ps[0].t], B = FAM[(ps[1] || ps[0]).t], C = FAM[(ps[2] || ps[1] || ps[0]).t];
   for (const x of [-.55, .55]) add(b, sph2, mat(B.c), [x, -1.02, .2], [.4, .26, .5]);
-  add(b, sph, mat(A.c), [0, 0, 0], [1.02, 1.1, .85], 0, .06);
+  add(b, sph, hide(ps[0].t), [0, 0, 0], [1.02, 1.1, .85], 0, .06);
   const arms = [-1, 1].map(s => { const a = new T.Group(); a.position.set(s * .95, .2, .2); add(a, sph2, mat(B.c), [s * .25, .12, .1], [.4, .24, .24], [0, 0, s * .6]); for (const q of [-.12, .1]) add(a, cone, mat(0xffffff), [s * .6, .34 + q, .16], [.07, .24, .07], [0, 0, -s * 1.1], .04); b.add(a); return a; });
   HAT[ps[0].t](b, A.a);
   if (ps[1]) { const h = new T.Group(); HAT[ps[1].t](h, B.a); h.scale.setScalar(.62); h.position.set(-.86, .18, -.3); h.rotation.z = .85; b.add(h); const h2 = h.clone(); h2.position.x = .86; h2.rotation.z = -.85; b.add(h2); }
@@ -116,7 +149,10 @@ function invader(seed, boss) {
   if (boss) { add(b, cone4, mat(0xffd21f), [0, 2.95, .2], [.5, .4, .5], [Math.PI, .78, 0], .05); }
   return { g, b, jaw, arms };
 }
-const ink = k => k.s.map((d, i) => { const j = k.p.findIndex(q => q[1].includes(i)); return { d, c: j < 0 ? '#1d0d18' : INKS[j % 5] }; });
+// A kanji with no roots belongs to the clan of the root it is, unless its keyword means something else.
+const LONE = { 円: 'sign', 来: 'move', 母: 'folk', 曜: 'sky', 面: 'tool', 声: 'body', 飛: 'move', 虐: 'beast', 幻: 'spirit', 巳: 'beast', 丑: 'beast', 凹: 'sign', 人: 'folk', 大: 'sign', 王: 'folk', 立: 'move', 生: 'spirit', 西: 'earth', 止: 'move', 食: 'body', 巴: 'sign' };
+const clan = k => k.p.length ? Mon.P[k.p[0][0]].t : LONE[k.k] || Mon.P.find(p => p.g == k.k && !p.k)?.t || 'sign';
+const ink = (k, c = inks(k)) => k.s.map((d, i) => { const j = k.p.findIndex(q => q[1].includes(i)); return { d, c: j < 0 ? '#1d0d18' : c[j] }; });
 
 function city() {
   const s = new T.Scene(); s.fog = new T.Fog(0xff8a4a, 26, 70);
@@ -138,5 +174,5 @@ function city() {
   s.add(new T.HemisphereLight(0xfff0dd, 0xb0525a, .85)); const l = new T.DirectionalLight(0xffffff, .65); l.position.set(-4, 8, 9); s.add(l);
   return { s, rays, homes };
 }
-window.Mon = { radical, kaiju, invader, city, ink, INKS, FAM, drop, rng, box, sph2, mat, cyl };
+window.Mon = { P: [], radical, kaiju, invader, city, ink, inks, clan, markings, hat: HAT, FAM, drop, rng, box, sph2, mat, cyl };
 }
