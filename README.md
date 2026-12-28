@@ -17,10 +17,11 @@ Then open http://localhost:8000. It has no build step.
 - `balloon.js`: the balloon kanji enemies, inflated from stroke data
 - `monsters.js`: every 3D creature and the city, built from code
 - `n5.json` to `n1.json`: one kanji per line. `k` kanji, `w` keyword, `r` readings, `s` strokes, `p` radicals as [index in parts.json, stroke indexes], `v` words as [word, reading, meaning, [sentence, translation]]
-- `parts.json`: the 854 radical monsters. `g` glyph, `n` name, `t` clan, `s` strokes, `b` bounds
+- `parts.json`: the 854 radical monsters. `g` glyph, `n` name, `t` clan, `s` strokes, `b` bounds, `e` lookalike class
 - `three.min.js`: three.js r128 (MIT)
 - `tools/build.py`, `tools/dec.py`: how the JSON was made. The source paths point at local downloads and need editing before a rerun.
-- `tools/clans.py`: sorts the roots into clans by name and writes `t` in `parts.json`. Run it after `build.py`. To move a root to another clan, edit its lists.
+- `tools/match.py`: gives strokes no root covered a root of their own and groups lookalike roots (`e` in `parts.json`), so the game never offers two that look the same. Run it after `build.py`.
+- `tools/clans.py`: sorts the roots into clans by name and writes `t` in `parts.json`. Run it after `match.py`. To move a root to another clan, edit its lists.
 - `tools/play.mjs`: plays a full bout in headless Chrome
 
 ## Sources

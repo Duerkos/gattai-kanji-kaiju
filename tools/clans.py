@@ -29,6 +29,11 @@ P=json.load(open(f)); left=[]
 for p in P:
     if p['n'] in where: p['t']=where[p['n']]
     else: left.append(p['n']); p['t']='sign'
+# The same shape always wears the same clan: the one most kanji use it for.
+from collections import Counter
+use=Counter(q[0] for l in range(1,6) for k in json.load(open(f.replace('parts',f'n{l}'))) for q in k['p']); by={}
+for i,p in enumerate(P): by.setdefault({'亻':'人'}.get(p['g'],p['g']) or i,Counter())[p['t']]+=use[i]+.01
+for i,p in enumerate(P): p['t']=by[{'亻':'人'}.get(p['g'],p['g']) or i].most_common(1)[0][0]
 open(f,'w').write('[\n'+',\n'.join(json.dumps(p,ensure_ascii=False,separators=(',',':')) for p in P)+'\n]\n')
 from collections import Counter
 print(Counter(p['t'] for p in P)); print('defaulted to sign:',sorted(set(left)))
