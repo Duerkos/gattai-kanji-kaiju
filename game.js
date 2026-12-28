@@ -43,6 +43,9 @@ const FX = {
   roar: p => { tone(150 * p, 55 * p, .7, .35, 'sawtooth'); tone(158 * p, 48 * p, .7, .3, 'sawtooth', .02); hiss(.7, .5, 700 * p, 200); },
   beam: () => { tone(1500, 200, .7, .2, 'sawtooth'); hiss(.8, .5, 3000, 500); }, boom: () => { tone(90, 22, .9, 1, 'sine'); hiss(1, 1, 900, 60); },
   bad: () => { tone(180, 90, .28, .3); tone(170, 80, .28, .3, 'square', .1); }, good: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .16, .18, 'triangle', i * .07)),
+  squeak: (p = 1) => { tone(700 * p, 1500 * p, .13, .12, 'sine'); tone(1400 * p, 900 * p, .1, .06, 'triangle', .12); }, pump: i => { tone(260 + i * 70, 420 + i * 90, .11, .16, 'sine'); hiss(.12, .22, 1800, 3200); },
+  ouch: () => { tone(900, 260, .22, .26, 'square'); tone(1300, 420, .26, .16, 'sine', .03); hiss(.1, .7, 1600, 500); }, giggle: () => [0, 1, 2, 3, 4].forEach(i => tone(900 + (i % 2) * 260, 760 + (i % 2) * 220, .08, .15, 'square', i * .09)),
+  raspberry: d => { for (let i = 0; i < d * 22; i++) tone(230 - i * 3 + Math.random() * 60, 120, .05, .2, 'sawtooth', i / 22); hiss(d, .4, 2600, 500); }, pop: () => { hiss(.09, 1, 2500, 700); tone(500, 60, .1, .7, 'square'); },
   bounce: () => tone(200 + rand(120), 90, .07, .1, 'sine')
 };
 let beat = 0, nextBeat = 0;
@@ -60,7 +63,8 @@ let jaVoice = null, tts = null;
 const synth = window.speechSynthesis, findVoice = () => { try { jaVoice = synth.getVoices().find(v => /^ja/i.test(v.lang)) || null; } catch { } };
 if (synth) { findVoice(); synth.addEventListener?.('voiceschanged', findVoice); }
 window.claude?.use?.('tts').then(t => tts = t).catch(() => { });
-function speak(text, pitch = 1) {
+function speak(text, pitch = 1, lang) {
+  if (lang == 'en') { if (!S.voice) return; if (!synth || !synth.getVoices().length) { tts?.speak(text, { language: 'en', rate: 1 }).catch(() => { }); return; } try { synth.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = pitch; u.rate = .9; synth.speak(u); } catch { } return; }
   if (!S.voice) return;
   if (synth && jaVoice) { try { synth.cancel(); const u = new SpeechSynthesisUtterance(text); u.voice = jaVoice; u.lang = 'ja-JP'; u.pitch = pitch; u.rate = 1.05; synth.speak(u); } catch { } }
   else if (tts) tts.speak(text, { language: 'ja', rate: 1.1 }).catch(e => { if (e?.code == 'not_granted') tts = null; });
@@ -92,7 +96,7 @@ function burst3(p, n, cols, v = 6, s = .22) { if (calm) n = n / 4 | 0; for (let 
 /* ---------- the pit ---------- */
 let pit = [], rad = 36;
 function spawn(id) {
-  const m = Mon.radical(P[id]); m.id = id; m.r = rad * (.92 + Math.random() * .16); m.x = m.r + Math.random() * (B.width - 2 * m.r); m.y = B.height + m.r * (1.5 + Math.random() * 5); m.vx = (Math.random() - .5) * 120; m.vy = 0; m.a = 0; m.hop = Math.random() * 3; m.s = 1; m.blink = Math.random() * 4; m.name.visible = false; pitS.add(m.g); pit.push(m); return m;
+  const m = Mon.radical(P[id], G.names); m.id = id; m.r = rad * (.92 + Math.random() * .16); m.x = m.r + Math.random() * (B.width - 2 * m.r); m.y = B.height + m.r * (1.5 + Math.random() * 5); m.vx = (Math.random() - .5) * 120; m.vy = 0; m.a = 0; m.hop = Math.random() * 3; m.s = 1; m.blink = Math.random() * 4; m.name.visible = false; pitS.add(m.g); pit.push(m); return m;
 }
 function gone(m) { pit = pit.filter(q => q != m); pitS.remove(m.g); Mon.drop(m.g); }
 function physics(dt) {
@@ -114,7 +118,7 @@ function physics(dt) {
     const sq = m.fly ? 0 : clamp(Math.abs(m.vy) / 3200, 0, .13), k = m.r * m.s * .93 * (G.sel.includes(m) ? 1.1 + Math.sin(G.t * 12) * .03 : 1);
     m.g.position.set(m.x, m.y - m.r * .06, m.fly ? 200 : -m.y * .15 + (G.sel.includes(m) ? 120 : 0)); m.b.rotation.z = m.a; m.g.scale.set(k * (1 - sq), k * (1 + sq), k);
     for (const e of m.eye) e.visible = m.blink > 0;
-    m.name.visible = !m.fly && !G.solo && S.tags && S.speed < 2;
+    m.name.visible = !m.fly && !G.names && (!G.solo || G.mode == 'balloon') && S.tags && S.speed < 2;
   }
 }
 // Bubbles move on game time, so they freeze with the pause screen.
@@ -123,7 +127,7 @@ const pop = (x, y, t) => { const e = document.createElement('span'); e.textConte
 function popStep(dt) { for (const p of pops) { p.t += dt; const u = p.t / .95; p.e.style.transform = `translate(-50%,${-100 - u * 45}%) scale(${u < .2 ? .4 + u * 3.5 : 1.1 - Math.min(.1, u - .2)})`; if (u >= 1) p.e.remove(); } pops = pops.filter(p => p.t < .95); }
 $('pit').addEventListener('pointerdown', e => {
   if (!G || G.phase != 'pick' || G.paused) return; const r = $('pit').getBoundingClientRect(), x = e.clientX - r.left, y = r.height - (e.clientY - r.top);
-  const m = pit.filter(q => !q.fly).map(q => [Math.hypot(q.x - x, q.y - y) / q.r, q]).sort((a, b) => a[0] - b[0])[0]; if (!m || m[0] > 1.35) return; toggle(m[1]);
+  const m = pit.filter(q => !q.fly).map(q => [Math.hypot(q.x - x, q.y - y) / q.r, q]).sort((a, b) => a[0] - b[0])[0]; if (!m || m[0] > 1.35) return; G.mode == 'balloon' ? hurl(m[1]) : toggle(m[1]);
 });
 function toggle(m) {
   const i = G.sel.indexOf(m);
@@ -131,6 +135,7 @@ function toggle(m) {
   sockets(); if (G.sel.length == G.need) { G.phase = 'judge'; judge(); }
 }
 function sockets() {
+  if (G.mode == 'balloon') return roots();
   const k = G.k, show = G.reveal; $('sockets').className = G.need > 3 ? 'many' : '';
   $('sockets').innerHTML = (k.p.length ? k.p : [[-1]]).map((q, i) => { const m = G.sel[i], c = Mon.INKS[i % 5]; return `<div class="sock ${m ? 'on' : ''}"><span>${m ? partSVG(P[m.id], '#1d0d18') : show > i ? '' : '?'}</span>${show > i && q[0] >= 0 ? esc(P[q[0]].n) : ''}</div>`; }).join('');
 }
@@ -154,15 +159,17 @@ async function start(list) {
   if (S.pool == 'weak' && !list && !pool().length) { $('load').textContent = 'No weak spots here yet. Play the top 100 first.'; return; }
   await document.fonts?.load?.('800 40px "M PLUS Rounded 1c"').catch(() => { });
   quit(); const q = list ? shuffle([...list]) : choose(7);
-  G = { queue: q, n: 0, t: 0, score: 0, combo: 0, top: 0, lives: 5, sel: [], phase: 'intro', size: 12, log: new Map(), k: null, need: 0, reveal: 0, gauge: 0, wild: 0, paused: false };
+  // Open with a kanji that has roots, and keep the fusion waves (3 and 6) for ones that can fuse.
+  for (const i of [0, 2, 5]) if (q[i] && !q[i].p.length) { const j = q.findIndex((k, j) => k.p.length && ![0, 2, 5].includes(j)); if (j > 0) [q[i], q[j]] = [q[j], q[i]]; }
+  G = { queue: q, n: 0, t: 0, score: 0, combo: 0, top: 0, lives: 5, sel: [], phase: 'intro', size: 12, log: new Map(), k: null, need: 0, reveal: 0, gauge: 0, wild: 0, paused: false, attacks: 0, mode: '', names: false };
   $('menu').hidden = true; $('app').dataset.screen = 'game'; $('quiz').hidden = $('burst').hidden = $('banner').hidden = true; $('sheet').hidden = $('dex').hidden = true;
-  town.homes.forEach(h => { h.position.y = 0; h.rotation.set(0, 0, 0); h.visible = true; }); hud(); G.k = q[0]; G.need = Math.max(1, q[0].p.length); ask(); layout(); run().catch(console.error);
+  town.homes.forEach(h => { h.position.y = 0; h.rotation.set(0, 0, 0); h.visible = true; }); hud(); G.k = q[0]; G.need = Math.max(1, q[0].p.length); G.mode = 'balloon'; G.left = []; roots(); layout(); run().catch(console.error);
 }
-function quit() { for (const m of [...pit]) gone(m); tw = []; pops = []; $('pops').textContent = ''; clearStage(); G = null; }
+function quit() { for (const m of [...pit]) gone(m); tw = []; pops = []; $('pops').textContent = ''; $('say').hidden = $('blast').hidden = true; clearStage(); G = null; }
 let foe = null, hero = null;
-function clearStage() { for (const o of [foe, hero]) if (o) { town.s.remove(o.g); Mon.drop(o.g); } foe = hero = null; bits.forEach(b => town.s.remove(b.m)); bits = []; }
+function clearStage() { for (const o of [foe, hero]) if (o) { town.s.remove(o.g); Mon.drop(o.g); o.drop?.(); } foe = hero = null; bits.forEach(b => town.s.remove(b.m)); bits = []; }
 function hud() { $('lives').innerHTML = '<i></i>'.repeat(G.lives) + '<i class="x"></i>'.repeat(5 - G.lives); $('score').textContent = G.score.toLocaleString('en'); const c = $('combo'); c.hidden = G.combo < 2; if (c.textContent != '×' + G.combo) { c.textContent = '×' + G.combo; c.style.animation = 'none'; c.offsetWidth; c.style.animation = ''; } }
-function ask() { const k = G.k, kw = $('keyword'); kw.textContent = k.w; kw.style.fontSize = ''; $('asklabel').textContent = G.solo ? 'Weak point: find this kanji' : G.boss ? 'The boss fears' : 'Its weak point'; sockets(); for (let f = 34; f > 13 && kw.scrollWidth > kw.clientWidth; f -= 1.5) kw.style.fontSize = f + 'px'; }
+function ask() { if (G.mode == 'balloon') return roots(); const k = G.k, kw = $('keyword'); kw.textContent = k.w; kw.style.fontSize = ''; $('asklabel').textContent = G.solo ? 'Weak point: find this kanji' : G.boss ? 'The boss fears' : 'Its weak point'; sockets(); for (let f = 34; f > 13 && kw.scrollWidth > kw.clientWidth; f -= 1.5) kw.style.fontSize = f + 'px'; }
 const banner = (a, b) => { $('banner').innerHTML = `<div>${a}<small>${b}</small></div>`; $('banner').hidden = false; $('banner').style.animation = 'none'; $('banner').offsetWidth; $('banner').style.animation = ''; };
 
 async function run() {
@@ -175,7 +182,8 @@ async function run() {
 }
 function stock(k) {
   const ids = k.p.map(q => q[0]), all = levels().flatMap(l => L[l]), have = {};
-  if (G.solo) { for (const m of [...pit]) gone(m); const solos = shuffle(all.concat(L[5]).filter((q, i, a) => !q.p.length && q != k && a.indexOf(q) == i)).slice(0, G.size - 1); for (const q of shuffle([k, ...solos])) spawnSolo(q); return; }
+  if (G.fresh) { for (const m of [...pit]) gone(m); }
+  if (G.solo && G.mode != 'balloon') { for (const m of [...pit]) gone(m); const solos = shuffle(all.concat(L[5]).filter((q, i, a) => !q.p.length && q != k && a.indexOf(q) == i)).slice(0, G.size - 1); for (const q of shuffle([k, ...solos])) spawnSolo(q); return; }
   for (const m of pit.filter(m => P[m.id].k)) gone(m);
   for (const m of pit) have[m.id] = (have[m.id] || 0) + 1;
   const need = []; for (const id of ids) { if (have[id]) have[id]--; else need.push(id); }
@@ -187,16 +195,107 @@ function stock(k) {
 // Kanji that are not built from two radicals stand in the pit as whole monsters.
 const soloId = new Map();
 function spawnSolo(q) { if (!soloId.has(q)) soloId.set(q, P.push({ g: q.k, n: q.w, t: Object.keys(Mon.FAM)[q.k.codePointAt(0) % 11], b: [8, 8, 101, 101], s: q.s, k: q }) - 1); return spawn(soloId.get(q)); }
-window.__gattai = () => ({ G, pit, P, L, S, toggle }); // for tests
+window.__gattai = () => ({ hurl, same, foe, G, pit, P, L, S, toggle }); // for tests
 
 async function wave(k, n, fresh) {
+  if (G.boss || !k.p.length || n % 3) return balloonWave(k, n);
+  Object.assign(G, { mode: 'fusion', names: false, fresh: 1 });
   Object.assign(G, { k, solo: !k.p.length, need: Math.max(1, k.p.length), sel: [], gauge: 0, miss: 0, hint: 0, phase: 'intro' });
   const m = S.m[k.k]; G.isNew = !m && !G.boss; G.reveal = G.isNew && k.p.length ? 9 : 0;
   stock(k);
   $('wave').textContent = G.boss ? 'Boss ' + '●'.repeat(G.bossHP) : `Wave ${n} of ${G.queue.length}`; ask();
-  if (fresh) { if (foe) { town.s.remove(foe.g); } foe = Mon.invader(k.k + n + Math.random(), G.boss); foe.size = G.boss ? 1.55 : 1; foe.g.position.set(3, 0, -14); town.s.add(foe.g); FX.roar(G.boss ? .6 : .9); }
+  if (fresh) { if (foe) town.s.remove(foe.g); foe = Mon.invader(k.k + n + Math.random(), G.boss); foe.size = G.boss ? 1.55 : 1; foe.g.position.set(3, 0, -14); town.s.add(foe.g); FX.roar(G.boss ? .6 : .9); }
   await wait(.45); G.phase = 'pick'; G.began = G.t;
   const r = await new Promise(res => G.done = res); return r;
+}
+/* ---------- balloon kanji: throw its roots at it, then call its true name ---------- */
+const OW = [['いてっ！', 'Ow!'], ['ぐえっ！', 'Gueh!'], ['やめろ！', 'Stop it!'], ['そこはダメ！', 'Not there!'], ['ぎゃあ！', 'Gyaah!'], ['しぼむ〜！', 'I’m deflating!'], ['ひどい！', 'So mean!']];
+const HA = [['くすぐったい！', 'That tickles!'], ['ハズレ〜！', 'Missed!'], ['ぷぷぷっ！', 'Pfft-hee!'], ['それ、だれ？', 'Who’s that?'], ['効かぬわ！', 'Feels like nothing!']];
+const NOT = ['だれだよ！', 'ちがう名だ！', '呼んだ？ 呼んでない！'];
+const BOAST = [w => `オレの${w}をなめるな！`, w => `${w}こそ最強！`, w => `${w}がこわいか？`, w => `${w}！${w}！${w}！`, w => `世界は${w}でできている！`], SHOUT = [w => `「${w}」と言ってみろ！`, w => `「${w}」！聞こえたか！`, w => `${w}〜〜〜！`];
+let sayT = 0; const mine = (t, k) => t.split(k).join(`<i>${k}</i>`);
+function say(html, d = 2.6, cls = '') { const e = $('say'); e.innerHTML = html; e.className = cls; e.hidden = false; e.style.animation = 'none'; e.offsetWidth; e.style.animation = ''; sayT = d; }
+function sayStep(dt) { if (sayT > 0 && (sayT -= dt) <= 0) $('say').hidden = true; }
+// Helium voice: the smaller the kanji, the squeakier.
+// Without a Japanese system voice, short cries stay silent so the slower Claude voice keeps up with whole phrases.
+const squeal = (t, short) => { if (!short || jaVoice) speak(t, 1.9); };
+function heckle() {
+  const k = G.k, v = k.v[G.said++ % k.v.length], noun = /[一-龯々]$/.test(v[0]); G.talk = 6 + Math.random() * 3; FX.squeak(.8 + Math.random() * .5); foe.flap = 1;
+  if (v[3] && G.said % 2 == 0) { say(`<p lang="ja">${mine(ruby(v[3][0]), k.k)}</p>`, 5); squeal(plain(v[3][0])); }
+  else { const f = any(noun ? BOAST : SHOUT); say(`<b lang="ja">${mine(esc(f(v[0])), k.k)}</b><em lang="ja">${esc(v[0])}＝${esc(v[1])}</em>`, 4); squeal(f(v[1])); }
+}
+function roots() {
+  const k = G.k, hit = foe?.balloon ? foe.hits : [], groups = G.groups || [], col = i => { const j = groups.findIndex(a => a.includes(i)); return j >= 0 ? hit[j] : hit.length && hit.every(Boolean); };
+  $('asklabel').textContent = G.isNew ? 'New! True name' : '';
+  const kw = $('keyword'); kw.style.fontSize = ''; kw.textContent = G.isNew ? k.w : k.p.length ? 'Throw its roots!' : 'No roots. Pelt it!';
+  $('sockets').className = G.need > 3 ? 'many' : ''; $('sockets').innerHTML = groups.map((q, i) => `<div class="sock ${hit[i] ? 'hit' : ''}"><span>${k.p.length ? hit[i] ? partSVG(P[k.p[i][0]], '#fff') : '?' : ''}</span>${k.p.length && hit[i] ? esc(P[k.p[i][0]].n) : ''}</div>`).join('');
+  $('mini').innerHTML = `<svg viewBox="4 4 101 101" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${k.k}">${k.s.map((d, i) => `<path stroke="${col(i) ? '#d92a17' : '#1d0d18'}" d="${d}"/>`).join('')}</svg>`;
+  for (let f = 32; f > 13 && kw.scrollWidth > kw.clientWidth; f -= 1.5) kw.style.fontSize = f + 'px';
+}
+async function balloonWave(k, n) {
+  const m = S.m[k.k], N = Math.min(4, k.s.length), groups = k.p.length ? k.p.map(q => q[1]) : Array.from({ length: N }, (_, j) => k.s.map((_, i) => i).filter(i => i * N / k.s.length >= j && i * N / k.s.length < j + 1));
+  if (foe) { town.s.remove(foe.g); foe.drop?.(); foe = null; }
+  Object.assign(G, { mode: 'balloon', fresh: 1, k, groups, solo: !k.p.length, need: groups.length, sel: [], gauge: 0, miss: 0, hint: 0, attacks: 0, landed: 0, said: rand(6), talk: .1, isNew: !m && !G.boss, phase: 'intro' });
+  G.names = !G.isNew && !G.solo; G.left = groups.map((_, i) => i); stock(k); $('app').dataset.mode = 'balloon';
+  foe = Mon.balloon(k, groups, G.boss); foe.size = G.boss ? 1.25 : 1.1; foe.g.visible = false; town.s.add(foe.g); foe.g.position.set(1.8, 2.75, -2.6);
+  $('wave').textContent = G.boss ? 'Boss ' + '●'.repeat(G.bossHP) : `Wave ${n} of ${G.queue.length}`; roots();
+  // pumped up from nothing, one squeaky breath at a time
+  foe.g.visible = true; for (let i = 1; i <= 4; i++) { const a = (i - 1) / 4, b = i / 4; FX.pump(i); await tween(.17, t => { const q = a + (b - a) * t; foe.puff = q * (1 + Math.sin(t * Math.PI) * .22); }, back); } foe.puff = 1; FX.squeak();
+  G.phase = 'pick'; const r = await new Promise(res => G.done = res); $('app').dataset.mode = ''; return r;
+}
+function balloonHelp() { const seen = new Set(); for (const i of G.left) { const m = G.solo ? null : pit.find(p => !p.fly && !seen.has(p) && same(p.id, G.k.p[i][0])); if (m) { seen.add(m); m.cue = true; m.hop = 0; } } }
+const same = (a, b) => a == b || P[a].n == P[b].n;
+async function hurl(m) {
+  if (!G.left.length) return; const at = G.solo ? 0 : G.left.findIndex(i => same(m.id, G.k.p[i][0])), i = at < 0 ? -1 : G.left.splice(at, 1)[0], f = foe, p = P[m.id]; m.fly = true; FX.tap(G.need - G.left.length); pop(m.x, m.y + m.r, p.n + '!');
+  const x0 = m.x, y0 = m.y, side = (m.x / B.width - .5) * 6; await tween(.2, t => { m.y = y0 + (B.height + m.r * 2 - y0) * t * t; m.x = x0; m.s = 1 + t * .2; }); gone(m);
+  const ammo = Mon.radical(p); ammo.name.visible = false; town.s.add(ammo.g); const from = new T.Vector3(side, -.4, 8.4), to = new T.Vector3();
+  await tween(.3, t => { target(f, i, to); ammo.g.position.lerpVectors(from, to, t); ammo.g.position.y += Math.sin(t * Math.PI) * 1.6; ammo.g.rotation.z = t * 9; ammo.g.scale.setScalar(1 - t * .45); });
+  if (i >= 0) {
+    f.hurt(i); f.squash = 1; FX.ouch(); shake = .45; burst3(to, 12, [0xffffff, f.base, 0xffd21f], 4, .16); G.combo++; G.top = Math.max(G.top, G.combo); G.score += Math.round(50 * Math.min(5, G.combo) * (G.hint ? .5 : 1)); hud(); const o = any(OW); say(`<b lang="ja">${o[0]}</b><em>${o[1]}</em>`, 1.5, 'ow'); squeal(o[0], 1); G.talk = Math.max(G.talk, 2.5);
+    roots(); if (G.solo) pit.length < 5 && spawn(any(any(L[5].filter(q => q.p.length)).p)[0]);
+  } else {
+    G.miss++; G.combo = 0; hud(); FX.giggle(); f.laugh = 1.1; G.gauge = Math.min(.97, G.gauge + .1); const o = any(HA); say(`<b lang="ja">${o[0]}</b><em>${o[1]}</em>`, 1.6); squeal(o[0], 1); G.talk = Math.max(G.talk, 2.5);
+  }
+  const back0 = ammo.g.position.clone(); tween(.5, t => { ammo.g.position.set(back0.x - t * 5, back0.y + Math.sin(t * 2.6) * 2.4 - t * 3, back0.z + t * 2); ammo.g.rotation.z = 9 + t * 14; }).then(() => { town.s.remove(ammo.g); Mon.drop(ammo.g); });
+  if (i < 0) { await wait(.5); if (G.phase == 'pick' && pit.length < G.size) { spawn(m.id); if (G.miss >= 2) balloonHelp(); } return; }
+  if (++G.landed == G.need) { while (G.phase != 'pick') await wait(.1); nameIt(); }
+}
+function target(f, i, v) { if (i >= 0) { const b = new T.Box3().setFromObject(f.parts[i]); b.getCenter(v); v.z += .5; } else { v.copy(f.g.position); v.z += .6; } }
+// Rivals for its name come first from kanji that share one of its roots.
+function rivals(k) {
+  const all = shuffle(Object.values(L).flat()), ids = new Set(k.p.map(q => q[0])), a = all.filter(q => q.p.some(x => ids.has(x[0]))).slice(0, 2), r = []; for (const q of [...a, ...all]) if (r.length < 3 && q.w != k.w && !r.includes(q.w)) r.push(q.w); return r;
+}
+function nameIt() {
+  const k = G.k; G.phase = 'name'; G.skip = false; foe.dizzy = 3; say('<b lang="ja">オ、オレの名を…</b><em>D-don’t say my name…</em>', 3); squeal('オレの名を、言うな！');
+  $('card').innerHTML = `${kanjiSVG(k)}<div><b>Its true name?</b><div class="parts">${k.p.length ? recipe(k) : '<span>no roots, one shape</span>'}</div></div>`; $('q').innerHTML = ''; $('opts').innerHTML = shuffle([k.w, ...rivals(k)]).map(o => `<button>${esc(o)}</button>`).join(''); $('quiz').className = 'name'; $('qt').firstElementChild.style.transform = 'scaleX(0)'; $('quiz').hidden = false; $('quiz').scrollTop = 0;
+  for (const b of $('opts').children) b.onclick = () => {
+    if (G.phase != 'name' || G.paused) return; if (b.textContent == k.w) { b.className = 'ok'; for (const q of $('opts').children) q.disabled = true; finish(k); return; }
+    b.disabled = true; b.className = 'no'; G.miss++; G.combo = 0; hud(); FX.giggle(); foe.laugh = 1.2; G.gauge = Math.min(.97, G.gauge + .15); const o = any(NOT); say(`<b lang="ja">${o}</b><em>“${esc(b.textContent)}”? Wrong name!</em>`, 1.8); squeal(o, 1);
+  };
+}
+async function finish(k) {
+  G.phase = 'blast'; const clean = !G.miss && !G.hint && !G.attacks, f = foe; $('say').hidden = true; G.combo++; G.top = Math.max(G.top, G.combo); G.score += Math.round((200 + 200 * (1 - G.gauge)) * Math.min(5, G.combo) * (clean ? 1 : .5)); mark(k, clean);
+  const e = $('blast'); e.textContent = k.w.toUpperCase() + '!'; e.style.setProperty('--n', Math.max(5, k.w.length + 1)); e.hidden = false; speak(k.w + '!', .3, 'en'); FX.roar(.8); FX.beam();
+  await tween(.62, t => { const a = Math.min(1, t * 2.2), z = Math.max(0, t * 2.4 - 1.4); e.style.transform = `translate(${z * 22}%,${(1 - back(a)) * 160 - z * 4}%) rotate(${-7 + z * 9}deg) scale(${.5 + a * .6 - z * .75})`; }); e.hidden = true;
+  f.ko(); f.squash = 1.6; FX.boom(); shake = 1.1; burst3(f.g.position.clone().add(new T.Vector3(0, 0, 1)), 40, [0xffffff, 0xffd21f, f.base, 0xe23a26], 7, .24); hud();
+  const v = any(k.v.filter(q => q[3]).length ? k.v.filter(q => q[3]) : k.v), s = v[3];
+  $('card').innerHTML = `${kanjiSVG(k)}<div><b>${esc(k.w)}</b><div class="parts">${recipe(k)}</div></div>`; $('q').innerHTML = `Its last word<b lang="ja">${esc(v[0])}</b><span lang="ja">${esc(v[1])}</span>, ${esc(v[2])}`; $('opts').innerHTML = `<p class="last">${s ? `“${esc(s[1])}”` : ''}<small>Tap to let it fly</small></p>`;
+  await wait(.45); G.phase = 'shout'; G.skip = false; const cry = s ? null : `${v[0]}…${v[0]}さえあれば…！`; say(s ? `<p lang="ja">${mine(ruby(s[0]), k.k)}</p>` : `<b lang="ja">${mine(esc(cry), k.k)}</b>`, 99, 'bye'); squeal(s ? plain(s[0]) : `${v[1]}さえあれば…`); await hold(s ? 5 : 3.5);
+  // the knot comes loose
+  G.phase = 'bye'; $('say').hidden = true; f.free = 1; FX.raspberry(1.25); const p0 = f.g.position.clone(), w = 5 + Math.random() * 3, dir = Math.random() < .5 ? -1 : 1;
+  await tween(1.25, t => { f.g.position.set(p0.x + dir * Math.sin(t * w * 2) * 3.4 * (.3 + t), p0.y + Math.cos(t * w * 2.6) * 1.9 * t + t * 1.4, p0.z + Math.sin(t * w) * 2); f.g.rotation.z = dir * t * 21; f.puff = 1 - t * .8; });
+  FX.pop(); burst3(f.g.position, 34, [f.base, 0xff4a4a, 0xffd21f, 0xffffff], 7, .17); shake = .4; town.s.remove(f.g); f.drop(); if (foe == f) foe = null; $('quiz').hidden = true; $('quiz').className = ''; FX.good(); await wait(.3); G.done(true);
+}
+function balloonStep(dt) {
+  if (foe.free || G.phase == 'hurt') return; const g = clamp(G.gauge, 0, 1), q = 1 - Math.exp(-dt * 4), p = foe.g.position; p.z += (-2.6 + g * 4 - p.z) * q; p.x += (1.8 - g * .6 + Math.sin(G.t * .9 + foe.t) * .25 - p.x) * q; p.y += (2.75 - p.y) * q; foe.g.scale.setScalar(foe.size * (1 + g * .12));
+}
+function wobble(dt) {
+  const f = foe, t = f.t += dt * (f.laugh > 0 ? 2.2 : 1), h = f.hits.filter(Boolean).length / f.hits.length; f.laugh = Math.max(0, (f.laugh || 0) - dt); f.squash = Math.max(0, (f.squash || 0) - dt * 3); f.flap = Math.max(0, f.flap - dt * .8); f.dizzy = Math.max(0, f.dizzy - dt);
+  if (f.flashT > 0 && (f.flashT -= dt) <= 0) f.settle(f.flash); else if (!(f.flashT > 0) && f.hits.some(Boolean) && f.dizzy < 90) f.hits.forEach((v, i) => v && f.settle(i));
+  const s = Math.sin(f.squash * 9) * f.squash * .3, breathe = Math.sin(t * 3) * .025, u = f.puff ?? 1; f.b.scale.set(u * (1 + s + breathe), u * (1 - s - breathe + (f.laugh > 0 ? Math.sin(t * 22) * .05 : 0)), u);
+  f.b.position.y = f.move == 'hop' ? Math.abs(Math.sin(t * 4)) * .4 - .2 : Math.sin(t * 2.4) * .18; f.b.rotation.z = Math.sin(t * (f.move == 'sway' ? 2.6 : 1.7)) * (.05 + h * .05) + (f.dizzy > 0 ? Math.sin(t * 7) * .06 : 0); const turn = f.move == 'spin' && t % 6 > 5.2 ? (t % 6 - 5.2) / .8 * Math.PI * 2 : 0; f.b.rotation.y = -.14 + Math.sin(t * 1.3) * .16 + turn;
+  f.head.rotation.z = Math.sin(t * 3.1) * .16 + (f.laugh > 0 ? Math.sin(t * 14) * .15 : 0); f.arms.forEach((a, i) => a.rotation.z = Math.sin(t * (4 + f.flap * 8) + i * 2.4) * (.3 + f.flap * .5)); f.legs.forEach((a, i) => a.rotation.x = Math.sin(t * 5 + i * Math.PI) * .45);
+  const open = f.laugh > 0 ? .2 + Math.sin(t * 20) * .07 : sayT > 0 ? .1 + Math.abs(Math.sin(t * 13)) * .1 : .05; f.mouth.scale.y = open; f.eyes.forEach((e, i) => { const p = e.userData.pupil; p.position.x = f.dizzy > 0 ? Math.cos(t * 9 + i * 2) * .1 : -.06 + Math.sin(t * .8) * .07; p.position.y = f.dizzy > 0 ? Math.sin(t * 9 + i * 2) * .1 : -.03; e.scale.y = t % 3.7 < .12 ? .12 : 1; });
 }
 function mark(k, ok) { const m = S.m[k.k] ||= [0, 0, 0]; m[1]++; m[2] = ok ? 0 : 1; m[0] = clamp(m[0] + (ok ? 1 : -1), 0, 3); const l = G.log.get(k); G.log.set(k, { ok: ok && (!l || l.ok) }); }
 
@@ -256,15 +355,15 @@ function quiz(k) {
   const bad = new Set(); for (let t = 0; t < 900 && bad.size < 2; t++) { const q = any(any(all).v), good = t > 600 || (byRead ? q[1].endsWith(tail) && Math.abs(q[1].length - v[1].length) < 2 : true); if (good && q[i] != v[i] && q[0] != v[0]) bad.add(q[i]); }
   $('card').innerHTML = `${kanjiSVG(k, 'draw')}<div><b>${esc(k.w)}</b><div class="parts">${recipe(k)}</div></div>`;
   $('q').innerHTML = byRead ? `How does it shout this?<b lang="ja">${esc(v[0])}</b>${esc(v[2])}` : `Its battle cry means…<b lang="ja">${esc(v[0])}</b>`;
-  $('opts').innerHTML = shuffle([v[i], ...bad]).map(o => `<button>${esc(o)}</button>`).join(''); $('quiz').hidden = false; $('quiz').scrollTop = 0; G.phase = 'quiz'; G.qt = G.qmax = SPEED[S.speed].w;
+  $('opts').innerHTML = shuffle([v[i], ...bad]).map(o => `<button>${esc(o)}</button>`).join(''); $('quiz').className = ''; $('quiz').hidden = false; $('quiz').scrollTop = 0; G.phase = 'quiz'; G.qt = G.qmax = SPEED[S.speed].w;
   return new Promise(res => { let done = 0; const end = b => { if (done) return; done = 1; G.phase = 'hit'; G.qend = null; for (const q of $('opts').children) { q.disabled = true; if (q.textContent == v[i]) q.className = 'ok'; else if (q == b) q.className = 'no'; } const ok = !!b && b.textContent == v[i]; ok ? FX.tap(4) : FX.bad(); res(ok); }; G.qend = () => end(null); for (const b of $('opts').children) b.onclick = () => end(b); });
 }
-function help() { G.reveal = 9; if (G.solo) { const m = pit.find(p => P[p.id].k == G.k); if (m) m.cue = true; } else { const used = new Set(); for (const q of G.k.p) { const m = pit.find(p => p.id == q[0] && !used.has(p)); if (m) { used.add(m); m.cue = true; m.hop = 0; } } } }
-$('hint').onclick = () => { if (!G || G.phase != 'pick' || G.paused) return; if (G.k.p.length && !G.reveal) G.reveal = 9; else { G.hint = 1; help(); } if (!G.isNew) G.hint = 1; sockets(); };
+function help() { G.reveal = 9; if (G.mode == 'balloon') return balloonHelp(); if (G.solo) { const m = pit.find(p => P[p.id].k == G.k); if (m) m.cue = true; } else { const used = new Set(); for (const q of G.k.p) { const m = pit.find(p => p.id == q[0] && !used.has(p)); if (m) { used.add(m); m.cue = true; m.hop = 0; } } } }
+$('hint').onclick = () => { if (!G || G.phase != 'pick' || G.paused) return; if (G.mode == 'balloon') { G.hint = 1; balloonHelp(); return; } if (G.k.p.length && !G.reveal) G.reveal = 9; else { G.hint = 1; help(); } if (!G.isNew) G.hint = 1; sockets(); };
 async function attacked() {
-  G.phase = 'hurt'; G.combo = 0; G.miss++; G.lives--; hud(); FX.roar(.7); const f = foe, z = f.g.position.z; await tween(.25, t => f.g.position.z = z + t * 1.2, out); FX.boom(); shake = 1; const h = town.homes[G.lives]; burst3(h.position.clone().add(new T.Vector3(0, .6, 0)), 26, [0xff6a1a, 0x5b2a4a, 0xffd21f], 5); tween(.6, t => { h.rotation.z = t * 1.1; h.position.y = -t * 1.6; }).then(() => h.visible = false);
-  await wait(.7); if (G.lives <= 0) { G.log.set(G.k, { ok: false }); mark(G.k, false); G.done(false); return; }
-  G.gauge = 0; G.sel.forEach(m => m.sel = false); G.sel = []; help(); sockets(); G.phase = 'pick';
+  const was = G.phase;   G.phase = 'hurt'; G.combo = 0; G.miss++; G.lives--; hud(); FX.roar(.7); const f = foe, z = f.g.position.z; if (f.balloon) { const a = f.g.position.clone(), to = new T.Vector3(town.homes[G.lives].position.x, 1.9, 4.2); say('<b lang="ja">どすこーい！</b><em>Belly flop!</em>', 1.8); squeal('どすこーい！'); await tween(.5, t => { f.g.position.lerpVectors(a, to, t); f.g.position.y += Math.sin(t * Math.PI) * 2.6; f.g.rotation.z = Math.sin(t * Math.PI) * -1.2; }); f.squash = 1.6; } else await tween(.25, t => f.g.position.z = z + t * 1.2, out); FX.boom(); shake = 1; const h = town.homes[G.lives]; burst3(h.position.clone().add(new T.Vector3(0, .6, 0)), 26, [0xff6a1a, 0x5b2a4a, 0xffd21f], 5); tween(.6, t => { h.rotation.z = t * 1.1; h.position.y = -t * 1.6; }).then(() => h.visible = false);
+  await wait(.7); G.attacks++; if (G.lives <= 0) { G.log.set(G.k, { ok: false }); mark(G.k, false); G.done(false); return; }
+  G.gauge = 0; G.sel.forEach(m => m.sel = false); G.sel = []; help(); sockets(); G.phase = was;
 }
 function over(win) {
   const g = G; g.phase = 'over'; g.paused = true; $('quiz').hidden = $('burst').hidden = $('banner').hidden = true; if (win) g.score += g.lives * 200; hud();
@@ -277,7 +376,7 @@ function study(k, close) {
   const h = $('sheetbox'), f = a => a.map(esc).join('、'); h.innerHTML = `<div class="big">${kanjiSVG(k, 'draw')}<div><h2>${esc(k.w)}</h2><div class="parts">${recipe(k)}</div><div style="font-size:15px;margin-top:6px" lang="ja">${f([...new Set(k.r[0])])}<br>${f([...new Set(k.r[1])])}</div></div></div><ul class="words">${k.v.map((v, i) => `<li><b lang="ja">${esc(v[0])}</b><span lang="ja">${esc(v[1])}</span><br>${esc(v[2])}${v[3] ? `<p lang="ja">${ruby(v[3][0])}<small lang="en">${esc(v[3][1])}</small></p>` : ''}</li>`).join('')}</ul><div class="acts"><button id="say">Make it shout</button><button class="main" id="shut">Close</button></div>`;
   h.scrollTop = 0; $('sheet').hidden = false; $('say').onclick = () => { audio(); FX.roar(1.1); speak(k.v.map(v => v[1]).join('！') + '！', .7); }; $('shut').onclick = close;
 }
-function pause(on) { if (!G || G.phase == 'over' || G.paused == on) return; G.paused = on; $('sheet').hidden = !on; if (on) { try { synth?.cancel(); } catch { } $('sheetbox').innerHTML = `<h2>Paused</h2><p>Tap the radicals that build the keyword. When they fuse, answer the battle cry for the finishing beam.</p><div class="acts"><button class="main" id="go">Resume</button><button id="snd"></button><button id="vce"></button><button id="home">Quit to menu</button></div>`; const lab = () => { $('snd').textContent = 'Sound ' + (S.sound ? 'on' : 'off'); $('vce').textContent = 'Voice ' + (S.voice ? 'on' : 'off'); }; lab(); $('snd').onclick = () => { S.sound = !S.sound; save(); lab(); }; $('vce').onclick = () => { S.voice = !S.voice; save(); lab(); }; $('go').onclick = () => pause(false); $('home').onclick = toMenu; } }
+function pause(on) { if (!G || G.phase == 'over' || G.paused == on) return; G.paused = on; $('sheet').hidden = !on; if (on) { try { synth?.cancel(); } catch { } $('sheetbox').innerHTML = `<h2>Paused</h2><p>Balloon kanji: throw the roots it is made of, then call its true name. Big invaders: fuse the roots that build the keyword, then answer the battle cry.</p><div class="acts"><button class="main" id="go">Resume</button><button id="snd"></button><button id="vce"></button><button id="home">Quit to menu</button></div>`; const lab = () => { $('snd').textContent = 'Sound ' + (S.sound ? 'on' : 'off'); $('vce').textContent = 'Voice ' + (S.voice ? 'on' : 'off'); }; lab(); $('snd').onclick = () => { S.sound = !S.sound; save(); lab(); }; $('vce').onclick = () => { S.voice = !S.voice; save(); lab(); }; $('go').onclick = () => pause(false); $('home').onclick = toMenu; } }
 $('pause').onclick = () => pause(true); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G) pause(true); AC?.suspend(); } else AC?.resume(); });
 addEventListener('keydown', e => { if (e.key == 'Escape') { if (!$('dex').hidden) $('dex').hidden = true; else if (G) pause(!G.paused); } else if (G?.phase == 'quiz' && !G.paused && '123'.includes(e.key)) $('opts').children[e.key - 1]?.click(); else if (G?.phase == 'shout' && e.key == ' ') G.skip = true; });
 
@@ -303,20 +402,21 @@ async function dex() {
   $('grid').onclick = e => { const b = e.target.closest('button'); if (b) study(L[l][b.dataset.i], () => { $('sheet').hidden = true; }); };
 }
 let demo = null, demoT = 0;
-function parade() { if (!L[5] || !P || G) return; clearStage(); const k = any(L[5].filter(q => q.p.length > 1)); hero = Mon.kaiju(k, P); hero.g.scale.setScalar(1.6); hero.g.position.set(-1.7, 1.95, 1); hero.g.rotation.y = .25; town.s.add(hero.g); foe = Mon.invader(k.k, 0); foe.g.position.set(3.1, 0, -2); town.s.add(foe.g); foe.size = 1; demoT = 6; }
+function parade() { if (!L[5] || !P || G) return; clearStage(); const k = any(L[5].filter(q => q.p.length > 1)); hero = Mon.kaiju(k, P); hero.g.scale.setScalar(1.6); hero.g.position.set(-1.9, 1.95, 1); hero.g.rotation.y = .25; town.s.add(hero.g); const e = any(L[5].filter(q => q.p.length > 1 && q != k)); foe = Mon.balloon(e, e.p.map(q => q[1]), 0); foe.g.position.set(2.2, cam.aspect < 1.1 ? 1.9 : 3, cam.aspect < 1.1 ? -4 : -1.5); town.s.add(foe.g); foe.size = 1; demoT = 6; }
 
 /* ---------- frame ---------- */
 let last = 0, clock = 0;
 function step(dt) {
   if (G && !G.paused) {
     G.t += dt; for (const w of [...tw]) { w.t += dt; w.f(Math.min(1, w.t / w.d)); if (w.t >= w.d) { tw = tw.filter(q => q != w); w.r(); } if (!G) return; }
-    if (G.phase == 'pick') { G.gauge += dt / (SPEED[S.speed].g * (G.isNew ? 1.4 : 1)); if (G.gauge >= 1) attacked(); }
+    if (G.phase == 'pick' || G.phase == 'name') { G.gauge += dt / (SPEED[S.speed].g * (G.isNew ? 1.4 : 1) * (G.phase == 'name' ? 1.5 : 1)); if (G.mode == 'balloon' && G.phase == 'pick' && (G.talk -= dt) < 0) heckle(); if (G.gauge >= 1) attacked(); }
     if (G.phase == 'quiz') { G.qt -= dt; $('qt').firstElementChild.style.transform = `scaleX(${Math.max(0, G.qt / G.qmax)})`; if (G.qt <= 0) G.qend?.(); }
     popStep(dt); $('gauge').firstElementChild.style.transform = `scaleX(${clamp(G.gauge, 0, 1)})`; if (B) physics(Math.min(dt, .033));
-    if (foe && G.phase != 'hurt') { const g = clamp(G.gauge, 0, 1), q = 1 - Math.exp(-dt * 4), z = -9 + g * 10.5; foe.g.position.z += (z - foe.g.position.z) * q; foe.g.position.x += (3 - g * .4 - foe.g.position.x) * q; foe.g.scale.setScalar(foe.size * 1.15); }
+    sayStep(dt);
+    if (foe?.balloon) balloonStep(dt); else if (foe && G.phase != 'hurt') { const g = clamp(G.gauge, 0, 1), q = 1 - Math.exp(-dt * 4), z = -9 + g * 10.5; foe.g.position.z += (z - foe.g.position.z) * q; foe.g.position.x += (3 - g * .4 - foe.g.position.x) * q; foe.g.scale.setScalar(foe.size * 1.15); }
   } else if (!G) { demoT -= dt; if (demoT < 0) parade(); }
   if (G?.paused) return; clock += dt;
-  if (foe) { foe.b.rotation.z = Math.sin(clock * 3) * .06; foe.b.position.y = Math.abs(Math.sin(clock * 3)) * .1; foe.jaw.rotation.x = Math.max(0, Math.sin(clock * 2.2)) * .35; foe.arms.forEach((a, i) => a.rotation.x = Math.sin(clock * 5 + i * 2) * .25); foe.g.rotation.y = -.25; }
+  if (foe?.balloon) wobble(dt); else if (foe) { foe.b.rotation.z = Math.sin(clock * 3) * .06; foe.b.position.y = Math.abs(Math.sin(clock * 3)) * .1; foe.jaw.rotation.x = Math.max(0, Math.sin(clock * 2.2)) * .35; foe.arms.forEach((a, i) => a.rotation.x = Math.sin(clock * 5 + i * 2) * .25); foe.g.rotation.y = -.25; }
   if (hero) { hero.b.rotation.z = Math.sin(clock * 4) * .04; hero.b.position.y = Math.sin(clock * 5) * .04; hero.arms.forEach((a, i) => a.rotation.z = Math.sin(clock * 7 + i * 3) * .25 + (i ? .2 : -.2)); }
   town.rays.rotation.z += dt * (G && G.combo > 3 ? .5 : .06);
   for (const b of bits) { b.t -= dt; b.v.y -= 14 * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += dt * 6; if (b.m.position.y < .1) { b.m.position.y = .1; b.v.y *= -.4; } if (b.t < .3) b.m.scale.multiplyScalar(.9); if (b.t < 0) town.s.remove(b.m); } bits = bits.filter(b => b.t > 0);

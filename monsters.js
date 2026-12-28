@@ -46,10 +46,14 @@ function strokes(x, list, b, cx, cy, size, w) {
   for (const s of list) { x.strokeStyle = s.c; x.stroke(new Path2D(s.d)); }
   x.restore();
 }
-function face(list, b, r, big) {
+function belly(x, word) {
+  const lines = word.split(/[ -]/).reduce((a, w) => { const l = a[a.length - 1]; if (l && (l + ' ' + w).length < 8) a[a.length - 1] = l + ' ' + w; else a.push(w); return a; }, []); x.fillStyle = '#1d0d18'; x.textAlign = 'center'; x.textBaseline = 'middle'; let f = 54;
+  do { f -= 2; x.font = `800 ${f}px "M PLUS Rounded 1c",system-ui,sans-serif`; } while (f > 20 && (lines.some(l => x.measureText(l).width > 164) || f * lines.length > 128)); lines.forEach((l, i) => x.fillText(l, 128, 152 + (i - (lines.length - 1) / 2) * f * 1.02));
+}
+function face(list, b, r, big, word) {
   const n = big ? 512 : 256, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true }); x.scale(n / 256, n / 256);
   x.fillStyle = PAPER; x.strokeStyle = '#1d0d18'; x.lineWidth = 6; x.beginPath(); x.ellipse(128, 150, 92, 88, 0, 0, 7); x.fill(); x.stroke();
-  strokes(x, list, b, 128, 152, big ? 132 : 112, big ? 9 : 11);
+  if (word) belly(x, word); else strokes(x, list, b, 128, 152, big ? 132 : 112, big ? 9 : 11);
   const m = r() * 4 | 0; x.lineWidth = 6; x.fillStyle = '#1d0d18'; x.beginPath();
   if (m == 0) { x.arc(128, 38, 24, .15, Math.PI - .15); x.closePath(); x.fill(); x.fillStyle = '#ff5b6e'; x.beginPath(); x.ellipse(128, 57, 11, 5, 0, 0, 7); x.fill(); }
   else if (m == 1) { x.moveTo(98, 40); x.lineTo(158, 40); x.stroke(); x.fillStyle = '#fff'; for (const q of [108, 138]) { x.beginPath(); x.moveTo(q, 42); x.lineTo(q + 6, 57); x.lineTo(q + 12, 42); x.fill(); x.lineWidth = 3; x.stroke(); } }
@@ -72,13 +76,13 @@ function tag(name) {
 const drop = g => g.traverse(o => { if (o.material && o.material.map) { o.material.map.dispose(); o.material.dispose(); } });
 
 // A radical monster: radius 1, faces +z.
-function radical(p) {
+function radical(p, word) {
   const r = rng(p.g + p.n), f = FAM[p.t], g = new T.Group(), b = new T.Group(); g.add(b);
   const sx = .93 + r() * .12, sy = .92 + r() * .1, hue = new T.Color(f.c); hue.offsetHSL((r() - .5) * .05, 0, (r() - .5) * .1);
   for (const x of [-.45, .45]) add(b, sph2, mat(f.a), [x, -.88, .15], [.3, .2, .34]);
   add(b, sph, mat(hue.getHex()), [0, 0, 0], [sx, sy, .85], 0, .08);
   HAT[p.t](b, f.a);
-  const m = new T.Mesh(plane, new T.MeshBasicMaterial({ map: face(p.s.map(d => ({ d, c: '#1d0d18' })), p.b, r), transparent: true })); m.position.set(0, -.12, .98); m.scale.setScalar(1.84); b.add(m);
+  const m = new T.Mesh(plane, new T.MeshBasicMaterial({ map: face(p.s.map(d => ({ d, c: '#1d0d18' })), p.b, r, 0, word && p.n), transparent: true })); m.position.set(0, -.12, .98); m.scale.setScalar(1.84); b.add(m);
   const eye = eyes(b, r), name = tag(p.n); name.position.set(0, -1, 1.6); g.add(name);
   return { g, b, eye, name, p, set sel(v) { b.traverse(o => { if (o.userData.out) o.material = v ? pick : line; }); } };
 }

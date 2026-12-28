@@ -34,6 +34,17 @@ button:focus-visible{outline:4px solid #fff;outline-offset:2px}
 #cry p{margin:7px 0 0;font-size:16px;line-height:1.55}
 #cry p span{display:block;font-size:13px;line-height:1.3}
 rt{font-size:.58em}
+#say{position:absolute;left:8px;top:56px;width:min(45%,330px);background:#fff;border:3px solid var(--ink);border-radius:18px;padding:7px 10px;text-align:center;animation:pop .22s;transform-origin:100% 60%}
+#say::after{content:"";position:absolute;right:-15px;top:50%;width:18px;height:18px;background:#fff;border:3px solid var(--ink);border-width:3px 3px 0 0;transform:translateX(-7px) rotate(45deg) skew(12deg,12deg)}
+#say b{display:block;font:400 clamp(17px,4.9vw,27px)/1.18 var(--dis)}#say i{font-style:normal;color:var(--red)}#say em{display:block;font-style:normal;font-weight:800;font-size:13px;line-height:1.25;margin-top:2px}
+#say p{margin:0;font-weight:800;font-size:clamp(16px,4.3vw,22px);line-height:1.62}
+#say.ow{background:var(--sun)}#say.ow::after{background:var(--sun)}
+#blast{position:absolute;inset:0;display:grid;place-items:center;font:400 min(120px,calc(98vw / var(--n,6)))/1 var(--dis);color:var(--sun);-webkit-text-stroke:16px var(--ink);paint-order:stroke fill;white-space:nowrap;pointer-events:none}
+#mini{display:none}[data-mode=balloon] #mini{display:block;flex:none;width:58px;height:58px;background:var(--paper);border:3px solid var(--ink);border-radius:12px}#mini svg{display:block;width:100%;height:100%}
+[data-mode=balloon] #ask{line-height:1}
+.sock.hit span{background:var(--red);border-style:solid;animation:pop .2s}
+#quiz.name{background:var(--red)}#quiz.name #opts button{font:400 19px/1.1 var(--dis)}#quiz.name #opts .no{background:#a5776f}
+.last{margin:0;color:#fff;text-align:center;font-weight:800;font-size:18px;line-height:1.35}.last small{display:block;font-size:13px;margin-top:8px}
 #target{grid-row:3;position:relative;display:flex;align-items:center;gap:10px;background:var(--sun);border-block:4px solid var(--ink);padding:14px 10px 8px;min-height:86px}
 #gauge{position:absolute;inset:0 0 auto;height:8px;background:rgba(29,13,24,.25)}
 #gauge i{display:block;height:100%;width:100%;background:var(--red);transform-origin:left;transform:scaleX(0)}
@@ -102,7 +113,7 @@ h1{margin:0;font:400 clamp(42px,14.5vw,84px)/1 var(--dis);-webkit-text-stroke:12
 #hud{right:calc(44.45% + 10px)}
 #menu{flex-direction:row;padding:0}#title{margin:0;padding:5vh 0 0 4vw;flex:1}#title>span{right:auto;left:4vw;bottom:5vh;top:auto;writing-mode:horizontal-tb;font-size:15vh}
 #panel{margin:0;width:44.5%;border-top:0;border-left:4px solid var(--ink);padding:24px;display:flex;flex-direction:column;justify-content:center;gap:8px;overflow:auto}
-#keyword{font-size:36px}h1{font-size:92px}#banner{font-size:110px}#cry b{font-size:min(44px,calc(36vw / var(--n,10)))}#q b{font-size:44px}#panel>*{flex:none}
+#say{left:3%;top:15%}#blast{font-size:min(130px,calc(52vw / var(--n,6)))}#say p{font-size:23px}#say b{font-size:30px}#keyword{font-size:36px}h1{font-size:92px}#banner{font-size:110px}#cry b{font-size:min(44px,calc(36vw / var(--n,10)))}#q b{font-size:44px}#panel>*{flex:none}
 }
 @media (max-width:380px){.sock{min-width:44px}.sock span{width:42px;height:42px}#hint{width:44px}.row>span{flex-basis:70px}.toggles button{font-size:13px}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;animation-delay:0s!important}}

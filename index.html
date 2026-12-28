@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Gattai kanji kaiju</title>
-<meta name="claude:search" content="A fast 3D arcade game for reviewing about 2,000 JLPT kanji from N5 to N1. Radicals are toy monsters in a pit; you tap the right ones to fuse them into a giant kanji kaiju that shouts its own vocabulary and blasts an invader. Heisig-style keywords, coloured radicals, common words, a collection book. Shōwa monster-movie poster look, plays in two minutes on a phone.">
+<meta name="claude:search" content="A fast 3D arcade game for reviewing about 2,000 JLPT kanji from N5 to N1. Enemies are living kanji balloon animals that squeal phrases with their own kanji: throw the right roots so each part turns hurt red, then call the Heisig-style keyword as its true name to make it deflate and pop. Other waves fuse radical monsters into a kaiju. Shōwa monster-movie look, plays in two minutes on a phone.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
@@ -21,10 +21,13 @@
   <section id="arena">
     <div id="wave"></div>
     <div id="burst" hidden><svg viewBox="0 0 400 240" preserveAspectRatio="none" aria-hidden="true"><path/></svg><div id="cry"></div></div>
+    <div id="say" hidden></div>
+    <div id="blast" hidden></div>
     <div id="banner" hidden></div>
   </section>
   <section id="target">
     <div id="gauge"><i></i></div>
+    <div id="mini" aria-hidden="true"></div>
     <div id="ask"><small id="asklabel">Its weak point</small><b id="keyword"></b></div>
     <div id="sockets"></div>
     <button id="hint" class="round" aria-label="Hint">?</button>
@@ -41,7 +44,7 @@
 </div>
 
 <main id="menu">
-  <div id="title"><span lang="ja">合体</span><h1>Gattai!</h1><p>Fuse radical monsters into kanji kaiju. Two minutes a bout.</p></div>
+  <div id="title"><span lang="ja">合体</span><h1>Gattai!</h1><p>Pop the kanji. Hit its roots, then call its true name.</p></div>
   <div id="panel">
     <div id="levels" role="radiogroup" aria-label="Kanji set"></div>
     <div class="row"><span>Which kanji</span><div class="seg" id="pool"></div></div>
@@ -64,6 +67,7 @@
 </section>
 <script src="three.min.js"></script>
 <script src="monsters.js"></script>
+<script src="balloon.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

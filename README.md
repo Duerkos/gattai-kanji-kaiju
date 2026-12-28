@@ -1,6 +1,8 @@
 # Gattai! Kanji kaiju
 
-A browser game for reviewing 2,014 JLPT kanji (N5 to N1). Radicals are monsters in a pit. Tap the ones that build the keyword, they fuse into a kanji kaiju, and it shouts a word made with its own kanji.
+A browser game for reviewing 2,014 JLPT kanji (N5 to N1). Most enemies are the kanji themselves, blown up like balloon animals. They squeal phrases that use their own kanji. Throw the right roots from the pit and each part of the balloon turns hurt red, then call its true name (the keyword) to hear its last words and watch it fly off and pop.
+
+Waves 3 and 6 are fusion waves: tap the radicals that build a keyword and they fuse into a kaiju that shouts one of its own words. The boss brings back the kanji you missed.
 
 ## Run it
 
@@ -12,6 +14,7 @@ Then open http://localhost:8000. It has no build step.
 
 - `index.html`, `style.css`: page and layout
 - `game.js`: rules, pit physics, sound, menus, saved progress
+- `balloon.js`: the balloon kanji enemies, inflated from stroke data
 - `monsters.js`: every 3D creature and the city, built from code
 - `n5.json` to `n1.json`: one kanji per line. `k` kanji, `w` keyword, `r` readings, `s` strokes, `p` radicals as [index in parts.json, stroke indexes], `v` words as [word, reading, meaning, [sentence, translation]]
 - `parts.json`: the 854 radical monsters. `g` glyph, `n` name, `t` family, `s` strokes, `b` bounds
