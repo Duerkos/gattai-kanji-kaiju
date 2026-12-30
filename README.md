@@ -6,7 +6,7 @@ Waves 3 and 6 are fusion waves: tap the radicals that build a keyword and they f
 
 ## Looking things up
 
-Kanji and words in the study cards link to a dictionary, picked in Options. Kanji: Kanji Koohii (default), Akebi, Jisho, Kanshudo or Wiktionary. Words: Akebi (default), Jisho, Takoboto, jpdb or Weblio. [Akebi](https://play.google.com/store/apps/details?id=com.craxic.akebifree) is an Android app, so its button opens the share menu with the word ready.
+Kanji and words in the study cards have a button that you set in Options. The default for both is Share, which opens the device's share menu so the text can go to any dictionary app. Or link straight to a site: Kanji Koohii, Jisho, Kanshudo or Wiktionary for kanji, and Jisho, Takoboto, jpdb or Weblio for words.
 
 ## Run it
 

@@ -9,31 +9,30 @@ const fit = (e, max, min = 13) => { for (let f = max; f >= min; f -= 1) { e.styl
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 /* ---------- looking things up ----------
-   Two choices in Options: one site or app for kanji (S.kd), one for words (S.wd). Akebi is an Android app that takes text
-   from the share menu. A web page cannot open it on a given word directly, so its button opens that menu. Where there is
-   none, the word is copied instead. */
-const PLAY = 'https://play.google.com/store/apps/details?id=com.craxic.akebifree';
+   Two choices in Options: one for kanji (S.kl), one for words (S.wl). Share, the default, hands the text to any app
+   through the device's share menu. Where there is none, the word is copied instead. */
+const SHARE = ['Share', '', 'Opens your share menu, so you can send it to any dictionary app.'];
 const DICT = {
-  k: { koohii: ['Koohii', 'https://kanji.koohii.com/study/kanji/', 'Kanji Koohii: Heisig stories by other learners. Needs a free account.'], akebi: ['Akebi', '', 'Akebi: Android app, works offline.'], jisho: ['Jisho', 'https://jisho.org/search/', 'Jisho: readings, stroke order and words.', '%20%23kanji'], kanshudo: ['Kanshudo', 'https://www.kanshudo.com/kanji/', 'Kanshudo: components, level and example words.'], wiki: ['Wiktionary', 'https://en.wiktionary.org/wiki/', 'Wiktionary: origin and history of the kanji.', '#Japanese'] },
-  w: { akebi: ['Akebi', '', 'Akebi: Android app, works offline.'], jisho: ['Jisho', 'https://jisho.org/search/', 'Jisho: the classic online dictionary.'], takoboto: ['Takoboto', 'https://takoboto.jp/?q=', 'Takoboto: dictionary with conjugations and examples.'], jpdb: ['jpdb', 'https://jpdb.io/search?q=', 'jpdb: how common a word is, with examples.'], weblio: ['Weblio', 'https://ejje.weblio.jp/content/', 'Weblio: big Japanese-English dictionary, in Japanese.'] }
+  k: { share: SHARE, koohii: ['Koohii', 'https://kanji.koohii.com/study/kanji/', 'Kanji Koohii: Heisig stories by other learners. Needs a free account.'], jisho: ['Jisho', 'https://jisho.org/search/', 'Jisho: readings, stroke order and words.', '%20%23kanji'], kanshudo: ['Kanshudo', 'https://www.kanshudo.com/kanji/', 'Kanshudo: components, level and example words.'], wiki: ['Wiktionary', 'https://en.wiktionary.org/wiki/', 'Wiktionary: origin and history of the kanji.', '#Japanese'] },
+  w: { share: SHARE, jisho: ['Jisho', 'https://jisho.org/search/', 'Jisho: the classic online dictionary.'], takoboto: ['Takoboto', 'https://takoboto.jp/?q=', 'Takoboto: dictionary with conjugations and examples.'], jpdb: ['jpdb', 'https://jpdb.io/search?q=', 'jpdb: how common a word is, with examples.'], weblio: ['Weblio', 'https://ejje.weblio.jp/content/', 'Weblio: big Japanese-English dictionary, in Japanese.'] }
 };
-const dict = t => DICT[t][S[t + 'd']] || Object.values(DICT[t])[0];
+const dict = t => DICT[t][S[t + 'l']] || Object.values(DICT[t])[0];
 function lookup(w, t, cls = '') {
-  const [n, url, , end = ''] = dict(t), a = `class="ak ${cls}" data-ak="${esc(w)}" aria-label="Look up ${esc(w)} in ${n}"`, b = `<b lang="ja">${esc(w)}</b><i>${n}</i>`;
+  const [n, url, , end = ''] = dict(t), a = `class="look ${cls}" data-look="${esc(w)}" aria-label="${url ? `Look up ${esc(w)} in ${n}` : `Share ${esc(w)}`}"`, b = `<b lang="ja">${esc(w)}</b><i>${url ? '' : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11l8-5M8 13l8 5"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/></svg>'}${n}</i>`;
   return url ? `<a ${a} href="${url}${encodeURIComponent(w)}${end}" target="_blank" rel="noopener">${b}</a>` : `<button ${a}>${b}</button>`;
 }
 let noteT = 0;
 function note(html) { const e = $('note'); e.innerHTML = html; e.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => e.hidden = true, 7000); }
 async function copy(w) { try { await navigator.clipboard.writeText(w); return true; } catch { } const t = document.createElement('textarea'); t.value = w; document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { } t.remove(); return ok; }
-async function toAkebi(w) {
-  if (/Android/.test(navigator.userAgent) && navigator.share) try { await navigator.share({ text: w }); return; } catch (e) { if (e?.name == 'AbortError') return; }
-  const ok = await copy(w); note(`<span>${ok ? `Copied <b lang="ja">${esc(w)}</b>. Paste it in Akebi.` : `Look up <b lang="ja">${esc(w)}</b> in Akebi.`}</span><a href="${PLAY}" target="_blank" rel="noopener">Get Akebi</a>`);
+async function share(w) {
+  if (navigator.share) try { await navigator.share({ text: w }); return; } catch (e) { if (e?.name == 'AbortError') return; }
+  const ok = await copy(w); note(`<span>${ok ? `Copied <b lang="ja">${esc(w)}</b>. Paste it in any app.` : `Sharing is not available here. The text is <b lang="ja">${esc(w)}</b>.`}</span>`);
 }
-document.addEventListener('click', e => { const b = e.target.closest?.('[data-ak]'); if (!b) return; if (G) pause(true); if (b.tagName == 'BUTTON') toAkebi(b.dataset.ak); });
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-look]'); if (!b) return; if (G) pause(true); if (b.tagName == 'BUTTON') share(b.dataset.look); });
 
 /* ---------- saved settings and progress: m[kanji] = [stars 0-3, times seen, last was a miss] ---------- */
 const KEY = 'gattai1';
-let S = { lv: 5, pool: 'top', speed: 0, kd: 'koohii', wd: 'akebi', en: false, spoil: false, voice: true, sound: true, best: {}, m: {} };
+let S = { lv: 5, pool: 'top', speed: 0, kl: 'share', wl: 'share', en: false, spoil: false, voice: true, sound: true, best: {}, m: {} };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { }
 let cloud = null;
 const save = up => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } if (up && cloud) cloud.set({ m: S.m, best: S.best }).catch(() => { }); };
@@ -462,11 +461,10 @@ function menu() {
 function options() {
   const pick = (t, h) => `<h3>${h}</h3><div class="seg five" role="radiogroup" aria-label="${h}">${Object.entries(DICT[t]).map(([id, d]) => `<button role="radio" data-t="${t}" data-d="${id}" aria-checked="${d == dict(t)}">${d[0]}</button>`).join('')}</div><p class="hint" id="hint-${t}">${dict(t)[2]}</p>`;
   $('sheetbox').innerHTML = `<h2>Options</h2><div class="opt">${[['voice', 'Voice', 'Enemies say their phrases aloud'], ['sound', 'Sound', 'Music, cries and explosions'], ['spoil', 'Show new names', 'Reveal the true name of a kanji you have never met'], ['en', 'English roots', 'Add Heisig-style nicknames to the roots']].map(([id, t, d]) => `<button data-o="${id}" role="switch" aria-checked="${!!S[id]}"><span><b>${t}</b>${d}</span><i></i></button>`).join('')}</div>
-${pick('k', 'Look up kanji in')}${pick('w', 'Look up words in')}
-<div class="promo"><h3>Get Akebi for Android</h3><p>A free Japanese dictionary that works offline, with example sentences, stroke order and handwriting search. Tap any word marked Akebi in the game, then choose Akebi in the share menu.</p><a class="go" href="${PLAY}" target="_blank" rel="noopener">Get Akebi on Google Play</a><small>Akebi is made by Craxic. Gattai! is not connected to it.</small></div>
+${pick('k', 'Look up kanji with')}${pick('w', 'Look up words with')}
 <div class="acts"><button class="main" id="shut">Close</button></div>`;
   $('sheetbox').scrollTop = 0; $('sheet').hidden = false; $('sheetbox').querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const id = b.dataset.o; S[id] = !S[id]; save(); b.setAttribute('aria-checked', S[id]); if (id == 'voice' && !S.voice) hush(); }); $('shut').onclick = () => { $('sheet').hidden = true; };
-  $('sheetbox').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { S[b.dataset.t + 'd'] = b.dataset.d; save(); for (const q of b.parentNode.children) q.setAttribute('aria-checked', q == b); $('hint-' + b.dataset.t).textContent = dict(b.dataset.t)[2]; });
+  $('sheetbox').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { S[b.dataset.t + 'l'] = b.dataset.d; save(); for (const q of b.parentNode.children) q.setAttribute('aria-checked', q == b); $('hint-' + b.dataset.t).textContent = dict(b.dataset.t)[2]; });
 }
 $('openopt').onclick = options;
 function toMenu() { quit(); $('sheet').hidden = true; $('app').dataset.screen = 'menu'; $('menu').hidden = false; menu(); layout(); parade(); }
