@@ -4,11 +4,15 @@ A browser game for reviewing 2,014 JLPT kanji (N5 to N1). Most enemies are the k
 
 Waves 3 and 6 are fusion waves: tap the radicals that build a keyword and they fuse into a kaiju that shouts one of its own words. The boss brings back the kanji you missed.
 
+## Looking things up
+
+Kanji and words in the study cards link to a dictionary, picked in Options. Kanji: Kanji Koohii (default), Akebi, Jisho, Kanshudo or Wiktionary. Words: Akebi (default), Jisho, Takoboto, jpdb or Weblio. [Akebi](https://play.google.com/store/apps/details?id=com.craxic.akebifree) is an Android app, so its button opens the share menu with the word ready.
+
 ## Run it
 
     python3 -m http.server
 
-Then open http://localhost:8000. It has no build step.
+Then open http://localhost:8000. It has no build step, so GitHub Pages can serve the main branch as it is.
 
 ## Files
 

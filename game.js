@@ -4,11 +4,36 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const rand = n => Math.random() * n | 0, any = a => a[rand(a.length)], clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const shuffle = a => { for (let i = a.length; i > 1;) { const j = rand(i--);[a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ruby = s => esc(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>'), plain = s => s.replace(/\{([^|{}]+)\|([^{}]+)\}/g, '$1');
+// Shrinks a label until its longest word fits.
+const fit = (e, max, min = 13) => { for (let f = max; f >= min; f -= 1) { e.style.fontSize = f + 'px'; if (e.scrollWidth <= e.clientWidth) break; } };
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- looking things up ----------
+   Two choices in Options: one site or app for kanji (S.kd), one for words (S.wd). Akebi is an Android app that takes text
+   from the share menu. A web page cannot open it on a given word directly, so its button opens that menu. Where there is
+   none, the word is copied instead. */
+const PLAY = 'https://play.google.com/store/apps/details?id=com.craxic.akebifree';
+const DICT = {
+  k: { koohii: ['Koohii', 'https://kanji.koohii.com/study/kanji/', 'Kanji Koohii: Heisig stories by other learners. Needs a free account.'], akebi: ['Akebi', '', 'Akebi: Android app, works offline.'], jisho: ['Jisho', 'https://jisho.org/search/', 'Jisho: readings, stroke order and words.', '%20%23kanji'], kanshudo: ['Kanshudo', 'https://www.kanshudo.com/kanji/', 'Kanshudo: components, level and example words.'], wiki: ['Wiktionary', 'https://en.wiktionary.org/wiki/', 'Wiktionary: origin and history of the kanji.', '#Japanese'] },
+  w: { akebi: ['Akebi', '', 'Akebi: Android app, works offline.'], jisho: ['Jisho', 'https://jisho.org/search/', 'Jisho: the classic online dictionary.'], takoboto: ['Takoboto', 'https://takoboto.jp/?q=', 'Takoboto: dictionary with conjugations and examples.'], jpdb: ['jpdb', 'https://jpdb.io/search?q=', 'jpdb: how common a word is, with examples.'], weblio: ['Weblio', 'https://ejje.weblio.jp/content/', 'Weblio: big Japanese-English dictionary, in Japanese.'] }
+};
+const dict = t => DICT[t][S[t + 'd']] || Object.values(DICT[t])[0];
+function lookup(w, t, cls = '') {
+  const [n, url, , end = ''] = dict(t), a = `class="ak ${cls}" data-ak="${esc(w)}" aria-label="Look up ${esc(w)} in ${n}"`, b = `<b lang="ja">${esc(w)}</b><i>${n}</i>`;
+  return url ? `<a ${a} href="${url}${encodeURIComponent(w)}${end}" target="_blank" rel="noopener">${b}</a>` : `<button ${a}>${b}</button>`;
+}
+let noteT = 0;
+function note(html) { const e = $('note'); e.innerHTML = html; e.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => e.hidden = true, 7000); }
+async function copy(w) { try { await navigator.clipboard.writeText(w); return true; } catch { } const t = document.createElement('textarea'); t.value = w; document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { } t.remove(); return ok; }
+async function toAkebi(w) {
+  if (/Android/.test(navigator.userAgent) && navigator.share) try { await navigator.share({ text: w }); return; } catch (e) { if (e?.name == 'AbortError') return; }
+  const ok = await copy(w); note(`<span>${ok ? `Copied <b lang="ja">${esc(w)}</b>. Paste it in Akebi.` : `Look up <b lang="ja">${esc(w)}</b> in Akebi.`}</span><a href="${PLAY}" target="_blank" rel="noopener">Get Akebi</a>`);
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-ak]'); if (!b) return; if (G) pause(true); if (b.tagName == 'BUTTON') toAkebi(b.dataset.ak); });
 
 /* ---------- saved settings and progress: m[kanji] = [stars 0-3, times seen, last was a miss] ---------- */
 const KEY = 'gattai1';
-let S = { lv: 5, pool: 'top', speed: 0, en: false, spoil: false, voice: true, sound: true, best: {}, m: {} };
+let S = { lv: 5, pool: 'top', speed: 0, kd: 'koohii', wd: 'akebi', en: false, spoil: false, voice: true, sound: true, best: {}, m: {} };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { }
 let cloud = null;
 const save = up => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } if (up && cloud) cloud.set({ m: S.m, best: S.best }).catch(() => { }); };
@@ -164,7 +189,7 @@ function toggle(m) {
 }
 function sockets() {
   if (G.mode == 'balloon') return roots();
-  const k = G.k, show = G.reveal; $('sockets').className = G.need > 3 ? 'many' : '';
+  const k = G.k, show = G.reveal; $('target').className = $('sockets').className = G.need > (innerWidth < 430 ? 2 : 3) ? 'many' : '';
   $('sockets').innerHTML = (k.p.length ? k.p : [[-1]]).map((q, i) => { const m = G.sel[i]; return `<div class="sock ${m ? 'on' : ''}"><span>${m ? partSVG(m.look, '#1d0d18') : show > i && q[0] >= 0 ? partSVG(rootOf(k, i), 'rgba(29,13,24,.45)') : '?'}</span></div>`; }).join('');
 }
 
@@ -223,7 +248,7 @@ function stock(k) {
 const soloId = new Map();
 function spawnSolo(q) { if (!soloId.has(q)) soloId.set(q, P.push({ g: q.k, n: q.w, t: Mon.clan(q), b: [8, 8, 101, 101], s: q.s, k: q }) - 1); return spawn(soloId.get(q)); }
 window.__stock = k => { G.k = k; G.solo = !k.p.length; stock(k); };
-window.__gattai = () => ({ rootOf, cls, setTts: t => { tts = t; t.onState(e => { if (e.state == 'speaking') onVoice?.(); }); }, hurl, same, foe, G, pit, P, L, S, toggle }); // for tests
+window.__gattai = () => ({ DICT, lookup, say, yell, lastCard, study, nameIt, roots, menu, mine, ruby, rootOf, cls, setTts: t => { tts = t; t.onState(e => { if (e.state == 'speaking') onVoice?.(); }); }, hurl, same, foe, G, pit, P, L, S, toggle }); // for tests
 
 async function wave(k, n, fresh) {
   if (G.boss || !k.p.length || n % 3) return balloonWave(k, n);
@@ -242,7 +267,12 @@ const HA = [['くすぐったい！', 'That tickles!'], ['ハズレ〜！', 'Mis
 const NOT = ['だれだよ！', 'ちがう名だ！', '呼んだ？ 呼んでない！'];
 const BOAST = [w => `オレの${w}をなめるな！`, w => `${w}こそ最強！`, w => `${w}がこわいか？`, w => `${w}！${w}！${w}！`, w => `世界は${w}でできている！`], SHOUT = [w => `「${w}」と言ってみろ！`, w => `「${w}」！聞こえたか！`, w => `${w}〜〜〜！`];
 let sayT = 0; const mine = (t, k) => t.split(k).join(`<i>${k}</i>`);
-function say(html, d = 2.6, cls = '') { const e = $('say'); e.innerHTML = html; e.className = cls; e.hidden = false; e.style.animation = 'none'; e.offsetWidth; e.style.animation = ''; sayT = d; }
+// The bubble widens for long phrases, then shrinks its text until it fits the arena, and stays long enough to read.
+function say(html, d = 2.6, cls = '') {
+  const e = $('say'); e.innerHTML = html; e.hidden = false; const n = e.textContent.length, room = $('arena').clientHeight - e.offsetTop - 34; d = Math.max(d, 1.6 + n * .16); e.className = cls + (n > 22 ? ' long' : '');
+  for (let f = 1; f > .55; f -= .05) { e.style.setProperty('--f', f); if (e.offsetHeight <= room && [...e.children].every(c => c.scrollWidth <= c.clientWidth + 1)) break; }
+  e.style.animation = 'none'; e.offsetWidth; e.style.animation = ''; sayT = d;
+}
 function sayStep(dt) { if (sayT > 0 && (sayT -= dt) <= 0) $('say').hidden = true; }
 const squeal = t => { hush(); babble(t, foe?.pitch || 1.2); };
 const crest = (t, cls = '') => `<i class="crest ${cls}" lang="ja" style="background:${Mon.FAM[t].i}">${Mon.FAM[t].k}</i>`;
@@ -254,10 +284,10 @@ function heckle() {
 }
 function roots() {
   const k = G.k, hit = foe?.balloon ? foe.hits : [], groups = G.groups || [], col = i => { const j = groups.findIndex(a => a.includes(i)); return j >= 0 ? hit[j] : hit.length && hit.every(Boolean); };
-  const open = S.spoil && G.isNew, clans = foe?.clans || (k.p.length ? k.p.map(q => P[q[0]].t) : groups.map(() => Mon.clan(k)));
+  const open = S.spoil && G.isNew, clans = k.p.length ? k.p.map(q => P[q[0]].t) : groups.map(() => Mon.clan(k));
   $('asklabel').textContent = open ? 'New! True name' : G.isNew ? 'New!' : '';
   const kw = $('keyword'); kw.style.fontSize = ''; kw.textContent = open ? k.w : k.p.length ? 'Throw its roots!' : 'Pelt it!';
-  $('sockets').className = G.need > 3 ? 'many' : ''; $('sockets').innerHTML = groups.map((q, i) => `<div class="sock ${hit[i] ? 'hit' : 'clan'}"><span lang="ja" style="--c:${Mon.FAM[clans[i]].i}">${hit[i] && k.p.length ? partSVG(rootOf(k, i), '#fff') : Mon.FAM[clans[i]].k}</span>${S.en && k.p.length && hit[i] ? esc(P[k.p[i][0]].n) : ''}</div>`).join('');
+  $('target').className = $('sockets').className = G.need > (innerWidth < 430 ? 2 : 3) ? 'many' : ''; $('sockets').innerHTML = groups.map((q, i) => `<div class="sock ${hit[i] ? 'hit' : 'clan'}"><span lang="ja" style="--c:${Mon.FAM[clans[i]].i}">${hit[i] && k.p.length ? partSVG(rootOf(k, i), '#fff') : Mon.FAM[clans[i]].k}</span>${S.en && k.p.length && hit[i] ? esc(P[k.p[i][0]].n) : ''}</div>`).join('');
   const c = Mon.ink(k, k.p.length ? undefined : []); $('mini').innerHTML = `<svg viewBox="4 4 101 101" fill="none" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="${k.k}">${k.s.map((d, i) => `<path stroke="${col(i) ? '#e23a26' : c[i].c}" d="${d}"/>`).join('')}</svg>`;
   for (let f = 32; f > 13 && (kw.scrollWidth > kw.clientWidth || kw.offsetHeight > f * 2.4); f -= 1.5) kw.style.fontSize = f + 'px';
 }
@@ -303,15 +333,22 @@ function nameIt() {
     b.disabled = true; b.className = 'no'; G.miss++; G.combo = 0; hud(); FX.giggle(); foe.laugh = 1.2; G.gauge = Math.min(.97, G.gauge + .15); const o = any(NOT); say(`<b lang="ja">${o}</b><em>“${esc(b.textContent)}”? Wrong name!</em>`, 1.8); squeal(o);
   };
 }
+// The shouted name: long ones break in two lines, and all of them are measured to fit.
+function yell(w) {
+  const e = $('blast'), t = w.toUpperCase() + '!', gaps = [...t].flatMap((c, i) => c == ' ' ? [i] : []), at = t.length > 9 && gaps.length ? gaps.sort((a, b) => Math.abs(a - t.length / 2) - Math.abs(b - t.length / 2))[0] : -1;
+  e.innerHTML = `<span>${at < 0 ? esc(t) : esc(t.slice(0, at)) + '<br>' + esc(t.slice(at + 1))}</span>`; e.style.transform = ''; e.hidden = false;
+  for (let f = 120; f > 16; f -= 4) { e.style.fontSize = f + 'px'; if (e.firstChild.offsetWidth < e.clientWidth * .84 && e.firstChild.offsetHeight < e.clientHeight * .7) break; }
+}
+const lastCard = (k, v) => { $('card').innerHTML = `${kanjiSVG(k)}<div><b>${esc(k.w)}</b><div class="parts">${recipe(k)}</div></div>`; fit($('card').querySelector('b'), 23); $('q').innerHTML = `Its last word${lookup(v[0], 'w', 'on')}<span><span lang="ja">${esc(v[1])}</span>, ${esc(v[2])}</span>`; $('opts').innerHTML = `<p class="last">${v[3] ? `“${esc(v[3][1])}”` : ''}<small>Tap to let it fly</small></p>`; };
 async function finish(k) {
   G.phase = 'blast'; const clean = !G.miss && !G.hint && !G.attacks, f = foe; $('say').hidden = true; G.combo++; G.top = Math.max(G.top, G.combo); G.score += Math.round((200 + 200 * (1 - G.gauge)) * Math.min(5, G.combo) * (clean ? 1 : .5)); mark(k, clean);
   const v = any(k.v.filter(q => q[3]).length ? k.v.filter(q => q[3]) : k.v), s = v[3];
   // Its last words are asked for now, so the voice is ready when the blast is over.
   const cry = s ? '' : `${v[0]}…${v[0]}さえあれば…！`, told = line(s ? plain(s[0]) : `${v[1]}…${v[1]}さえあれば…`, () => say(s ? `<p lang="ja">${mine(ruby(s[0]), k.k)}</p>` : `<b lang="ja">${mine(esc(cry), k.k)}</b>`, 99, 'bye'), 1);
-  const e = $('blast'); e.textContent = k.w.toUpperCase() + '!'; e.style.setProperty('--n', Math.max(5, k.w.length + 1)); e.hidden = false; FX.roar(.8); FX.beam();
+  const e = $('blast'); yell(k.w); FX.roar(.8); FX.beam();
   await tween(.62, t => { const a = Math.min(1, t * 2.2), z = Math.max(0, t * 2.4 - 1.4); e.style.transform = `translate(${z * 22}%,${(1 - back(a)) * 160 - z * 4}%) rotate(${-7 + z * 9}deg) scale(${.5 + a * .6 - z * .75})`; }); e.hidden = true;
   f.ko(); f.squash = 1.6; FX.boom(); shake = 1.1; burst3(f.g.position.clone().add(new T.Vector3(0, 0, 1)), 40, [0xffffff, 0xffd21f, f.base, 0xe23a26], 7, .24); hud();
-  $('card').innerHTML = `${kanjiSVG(k)}<div><b>${esc(k.w)}</b><div class="parts">${recipe(k)}</div></div>`; $('q').innerHTML = `Its last word<b lang="ja">${esc(v[0])}</b><span lang="ja">${esc(v[1])}</span>, ${esc(v[2])}`; $('opts').innerHTML = `<p class="last">${s ? `“${esc(s[1])}”` : ''}<small>Tap to let it fly</small></p>`;
+  lastCard(k, v);
   await told; G.phase = 'shout'; G.skip = false; await hold(s ? 5 : 3.5);
   // the knot comes loose
   G.phase = 'bye'; hush(); $('say').hidden = true; f.free = 1; FX.raspberry(1.25); const p0 = f.g.position.clone(), w = 5 + Math.random() * 3, dir = Math.random() < .5 ? -1 : 1;
@@ -373,7 +410,7 @@ async function strike(k) {
   $('burst').hidden = $('quiz').hidden = true; const h = hero; hero = null; tween(.35, t => h.g.position.y = 1.9 + t * 12, t => t * t).then(() => { town.s.remove(h.g); Mon.drop(h.g); }); await wait(.2); G.done(true);
 }
 const hold = async d => { for (let t = 0; t < d && !G.skip; t += .1) await wait(.1); };
-addEventListener('pointerdown', e => { if (G && G.phase == 'shout' && !e.target.closest('button')) G.skip = true; });
+addEventListener('pointerdown', e => { if (G && G.phase == 'shout' && !e.target.closest('button,a')) G.skip = true; });
 async function wildFusion(k) {
   G.wild++; G.score += 150 * Math.max(1, G.combo); G.gauge = Math.max(0, G.gauge - .45); hud(); await summon(k); banner('珍合体', `Wild fusion: ${esc(k.k)} ${esc(k.w)}! +150`); const v = k.v[0]; babble(v[1], .6); FX.roar(1.4); await beam(false); await wait(1.1); $('banner').hidden = true; const h = hero; hero = null; town.s.remove(h.g); Mon.drop(h.g); stock(G.k); sockets(); G.phase = 'pick';
 }
@@ -406,8 +443,8 @@ function over(win) {
   const ks = [...g.log.keys()], html = $('sheetbox'); $('sheet').hidden = false; const wire = () => { html.querySelectorAll('.got button').forEach(b => b.onclick = () => { const keep = html.innerHTML; study(ks[b.dataset.i], () => { html.innerHTML = keep; wire(); }); }); $('again').onclick = () => start(); if ($('retry')) $('retry').onclick = () => start(miss); $('home').onclick = toMenu; }; wire();
 }
 function study(k, close) {
-  const h = $('sheetbox'), f = a => a.map(esc).join('、'); h.innerHTML = `<div class="big">${kanjiSVG(k, 'draw')}<div><h2>${esc(k.w)}</h2><div class="parts">${recipe(k)}</div><div style="font-size:15px;margin-top:6px" lang="ja">${f([...new Set(k.r[0])])}<br>${f([...new Set(k.r[1])])}</div></div></div><ul class="words">${k.v.map((v, i) => `<li><b lang="ja">${esc(v[0])}</b><span lang="ja">${esc(v[1])}</span><br>${esc(v[2])}${v[3] ? `<p lang="ja">${ruby(v[3][0])}<small lang="en">${esc(v[3][1])}</small></p>` : ''}</li>`).join('')}</ul><div class="acts"><button id="shoutit">Make it shout</button><button class="main" id="shut">Close</button></div>`;
-  h.scrollTop = 0; $('sheet').hidden = false; $('shoutit').onclick = () => { audio(); FX.roar(1.1); voice(k.v.map(v => v[1]).join('！') + '！', undefined, .7); }; $('shut').onclick = close;
+  const h = $('sheetbox'), f = a => a.map(esc).join('、'); h.innerHTML = `<div class="big">${kanjiSVG(k, 'draw')}<div><h2>${esc(k.w)}</h2><div class="parts">${recipe(k)}</div><div style="font-size:15px;margin-top:6px" lang="ja">${f([...new Set(k.r[0])])}<br>${f([...new Set(k.r[1])])}</div>${lookup(k.k, 'k')}</div></div><ul class="words">${k.v.map((v, i) => `<li>${lookup(v[0], 'w')}<span lang="ja">${esc(v[1])}</span><br>${esc(v[2])}${v[3] ? `<p lang="ja">${ruby(v[3][0])}<small lang="en">${esc(v[3][1])}</small></p>` : ''}</li>`).join('')}</ul><div class="acts"><button id="shoutit">Make it shout</button><button class="main" id="shut">Close</button></div>`;
+  h.scrollTop = 0; $('sheet').hidden = false; fit(h.querySelector('h2'), 28); $('shoutit').onclick = () => { audio(); FX.roar(1.1); voice(k.v.map(v => v[1]).join('！') + '！', undefined, .7); }; $('shut').onclick = close;
 }
 function pause(on) { if (!G || G.phase == 'over' || G.paused == on) return; G.paused = on; $('sheet').hidden = !on; if (on) { hush(); $('sheetbox').innerHTML = `<h2>Paused</h2><p>Living kanji: throw the roots it is made of, then call its true name. Each part wears the colour and crest of its root’s clan, so look for that clan below. Big invaders: fuse the roots that build the keyword, then answer the battle cry.</p><div class="acts"><button class="main" id="go">Resume</button><button id="snd"></button><button id="vce"></button><button id="home">Quit to menu</button></div>`; const lab = () => { $('snd').textContent = 'Sound ' + (S.sound ? 'on' : 'off'); $('vce').textContent = 'Voice ' + (S.voice ? 'on' : 'off'); }; lab(); $('snd').onclick = () => { S.sound = !S.sound; save(); lab(); }; $('vce').onclick = () => { S.voice = !S.voice; save(); lab(); }; $('go').onclick = () => pause(false); $('home').onclick = toMenu; } }
 $('pause').onclick = () => pause(true); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G) pause(true); AC?.suspend(); } else AC?.resume(); });
@@ -421,8 +458,17 @@ function menu() {
   for (const l in L) for (const k of L[l]) levelOf[k.k] = l;
   seg('levels', LV.map(([v, t]) => [v, `${t}<small>${COUNT[v]}</small><i style="--p:${mastered(v) / COUNT[v] * 100}%"></i>`]), S.lv, v => { S.lv = +v; load(+v || 5).then(menu).catch(() => { }); });
   seg('pool', [['top', S.lv ? 'Top 100' : 'Top 200'], ['all', 'All'], ['weak', 'My weak ones']], S.pool, v => S.pool = v); seg('speed', SPEED.map((s, i) => [i, s.n]), S.speed, v => S.speed = +v);
-  for (const [id, t] of [['en', 'English roots'], ['spoil', 'Show new names'], ['voice', 'Voice'], ['sound', 'Sound']]) { const b = $('t-' + id); b.textContent = t; b.setAttribute('aria-pressed', S[id]); b.onclick = () => { S[id] = !S[id]; save(); menu(); }; }
 }
+function options() {
+  const pick = (t, h) => `<h3>${h}</h3><div class="seg five" role="radiogroup" aria-label="${h}">${Object.entries(DICT[t]).map(([id, d]) => `<button role="radio" data-t="${t}" data-d="${id}" aria-checked="${d == dict(t)}">${d[0]}</button>`).join('')}</div><p class="hint" id="hint-${t}">${dict(t)[2]}</p>`;
+  $('sheetbox').innerHTML = `<h2>Options</h2><div class="opt">${[['voice', 'Voice', 'Enemies say their phrases aloud'], ['sound', 'Sound', 'Music, cries and explosions'], ['spoil', 'Show new names', 'Reveal the true name of a kanji you have never met'], ['en', 'English roots', 'Add Heisig-style nicknames to the roots']].map(([id, t, d]) => `<button data-o="${id}" role="switch" aria-checked="${!!S[id]}"><span><b>${t}</b>${d}</span><i></i></button>`).join('')}</div>
+${pick('k', 'Look up kanji in')}${pick('w', 'Look up words in')}
+<div class="promo"><h3>Get Akebi for Android</h3><p>A free Japanese dictionary that works offline, with example sentences, stroke order and handwriting search. Tap any word marked Akebi in the game, then choose Akebi in the share menu.</p><a class="go" href="${PLAY}" target="_blank" rel="noopener">Get Akebi on Google Play</a><small>Akebi is made by Craxic. Gattai! is not connected to it.</small></div>
+<div class="acts"><button class="main" id="shut">Close</button></div>`;
+  $('sheetbox').scrollTop = 0; $('sheet').hidden = false; $('sheetbox').querySelectorAll('[data-o]').forEach(b => b.onclick = () => { const id = b.dataset.o; S[id] = !S[id]; save(); b.setAttribute('aria-checked', S[id]); if (id == 'voice' && !S.voice) hush(); }); $('shut').onclick = () => { $('sheet').hidden = true; };
+  $('sheetbox').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { S[b.dataset.t + 'd'] = b.dataset.d; save(); for (const q of b.parentNode.children) q.setAttribute('aria-checked', q == b); $('hint-' + b.dataset.t).textContent = dict(b.dataset.t)[2]; });
+}
+$('openopt').onclick = options;
 function toMenu() { quit(); $('sheet').hidden = true; $('app').dataset.screen = 'menu'; $('menu').hidden = false; menu(); layout(); parade(); }
 $('start').onclick = () => start(); let dexLv = 5;
 $('opendex').onclick = () => { dexLv = S.lv || 5; $('dex').hidden = false; dex(); }; $('dexclose').onclick = () => { $('dex').hidden = true; };
